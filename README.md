@@ -17,6 +17,11 @@
 | `results/` | 实验输出（图表、指标表；由实验脚本生成，可删除重跑） |
 | `notebooks/` | 探索性分析与图表微调 |
 
+## 写作规范
+
+论文稿件一律按 `docs/writing_conventions.md` 执行：文件名 `Manuscript.docx`、
+Word 元数据作者 = 第一作者（不得出现工具名）、图表一律 EMF 嵌入。
+
 ## 可复现性规则（进代码前必读）
 
 1. **环境固定**：Python 版本与依赖见 `environment.yml` / `requirements.txt`，任何新依赖必须同时写入两者之一。
