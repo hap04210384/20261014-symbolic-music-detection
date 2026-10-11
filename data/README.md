@@ -6,7 +6,7 @@
 
 | 数据集 | 规模 | 用途 | 许可/合规 | 来源 | 校验和 | 登记日期 |
 |---|---|---|---|---|---|---|
-| GigaMIDI | 1,430,000 MIDI | 主基准库（T1/T2） | fair dealing，仅限研究 | 待补 URL | 待补 SHA-256 | 待补 |
+| GigaMIDI v2.0.0（extended，2.1M+ MIDI；TISMIR 论文版 1,437,304） | 143 万–210 万 MIDI | 主基准库（T1/T2） | CC BY-NC 4.0（研究用途，署名；含 fair dealing 声明） | https://huggingface.co/datasets/Metacreation/GigaMIDI ，修订 `dc99f77fe125f303ef85f166646a074bc751ef64`（2026-04-21）；**gated 仓库，需授权 HF 账号**；本机 huggingface.co 直连被墙，经 `HF_ENDPOINT=https://hf-mirror.com` 访问 | LFS 文件待下载后登记 | 2026-10-11 |
 | Lakh MIDI | ~176,000 MIDI | 仅作对照 | 版权灰色，仅对照使用 | 待补 | 待补 | 待补 |
 
 ## 查询/生成侧（query side）
