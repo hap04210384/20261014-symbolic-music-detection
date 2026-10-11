@@ -17,6 +17,13 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 
+# 自编译引擎产物（源码拷贝与清单入库，exe/BUILD 中间产物不入库）
+/bin/
+/tools/build_anyfim/build/
+
+# 实验运行目录（结果文件经 results/ 汇总后入库，原始 runs 不入库）
+/runs/
+
 # 系统
 Thumbs.db
 .DS_Store
@@ -29,3 +36,8 @@ Thumbs.db
 models/
 *.ckpt
 *.pt
+
+# AnyFim 构建树中的上游源码拷贝与编译中间产物（构建时自动刷新，不入库）
+/tools/build_anyfim/vs_gt/CoParaCG/kernel.cu
+/tools/build_anyfim/vs_at/AnytimeMining/kernel.cu
+/tools/build_anyfim/**/x64/

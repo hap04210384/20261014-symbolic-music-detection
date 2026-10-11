@@ -35,6 +35,25 @@
   `nvidia-smi` 报 NVML 初始化失败（驱动/虚拟化层问题，不影响 CUDA runtime）；
   以实际跑通为准，`engine_tensorfim/portable/prebuilt/smcheck.exe` 可作算力自检。
 
+### 引擎地雷（2026-10-11 实测，`runs/G3.4/debug_item0`）
+
+**项 ID 0 被两台引擎各自"特殊对待"，且行为不一致**：
+AnyFIM 静默丢弃项 0（{0,1,2} 只输出 {1,2}）；TensorFIM 会把含 0 的非极大对
+当 MFI 输出（{0,1},{0,2} 而非 {0,1,2}）。
+**适配层规则：项 ID 0 保留不用**，`write_fimi` 拒绝 0 及负数，
+`dense_remap` 的稠密 ID 从 1 开始编。MIDI 编码层同样不得产生项 0。
+
+### 引擎语义发现（2026-10-11，门禁 4 深挖，`runs/G3.4/gate4`）
+
+**输出 MFI 集合依赖于项 ID 的数值顺序**（little-endian 扩展只加比当前根更小 ID 的项 +
+根 = 频度**严格大于**阈值 `transNum×support` 的项）。后果：
+- 同一数据、两种 ID 编排，输出可以不同——边界情形 = 某个频繁集的"id 最大元"频度恰好
+  == 阈值时，该集只在"最大元是严格频繁项"的编排下被输出。
+- **适配层任何重映射必须保持原始 ID 的相对顺序**（见 §3），否则行为等价性不成立。
+- 对论文理论部分的意义：引擎"可证明召回"的完备性陈述必须以引擎的操作语义为准
+  （固定编码 + 顺序保持），不能套用教科书 MFI 定义；已在
+  `docs/paper_number_lineage.md` 登记为理论部分待写条目。
+
 ### Anytime exe 的调用技巧（不改动上游）
 
 exe 硬编码相对路径 `..\TransactionSets\accidents.txt`，约定：
@@ -77,16 +96,25 @@ CWD = runs/<exp>/<cfg>/bin
 2. 按引擎同款规则推导幸存项：
    - GivenThreshold / TensorFIM：`freq(x) ≥ ⌈σ·N⌉`（引擎 `frequencyThreshold = transNum × supportThreshold`）；
    - Anytime：幸存下界 = 频度第 UptoStage+1 名的频度（引擎 `reduceTransSet` 用 `freqPerItem_inSort[UptoStage]`）。
-3. 幸存项按**原引擎稳定排序口径**（频度降序、 ties 按 ID 升序的 stable 序）编稠密 ID 0…m−1，
+3. 幸存项按**原始 ID 升序**编稠密 ID 1…m（**顺序保持**，不打频率序）。
    写 `orig→dense`、`dense→orig` 两张表（JSON 入库）。
 4. 事务集按映射重写为 FIMI 文件喂引擎；引擎输出项集经 `dense→orig` 反映射后进入命中判定。
+
+**为什么必须顺序保持**（2026-10-11 引擎语义发现，见 §1）：引擎只把 ID 小于当前根的项
+作为扩展候选，且根要求频度严格大于阈值；MFI 输出由此依赖 ID 顺序。顺序保持的重编号
+使引擎的逻辑探索路径与原始输入**逐位等价**（tie-break 也因"频度降序 + ID 升序 = 原始
+相对序"而一致）；任何重排（包括按频率排序）都会改变边界 MFI 的可见性。
 
 **行为等价性论证**（要点，全文见论文附录）：
 - 引擎内部依赖的只是项的频度序、集合成员关系与阈值比较；ID 数值仅用作位图行号
   与数组下标。位图行数从 `itemIDmax+1` 降为幸存项数 m，内存与 GPU 传输量同比下降，
   挖掘语义不变。
-- little-endian 扩展的循环顺序虽随 ID 改变，但 MFI 集合是数据在给定阈值下的不变量，
-  顺序只影响遍历路径，不影响集合内容。
+- **空事务必须保留**：引擎对 FIMI 文件的每一行（含空行）都计入 `transNum`，而
+  `transNum` 是阈值 `frequencyThreshold = transNum × support` 的基准；适配层丢弃
+  空行会静默改变支持度基准（2026-10-11 门禁 4 实测抓获的 bug，已修）。
+- 引擎读入时静默丢弃负数项 ID——适配层规则：项 ID ≥ 1（0 保留，见 §1 引擎地雷）。
+- little-endian 扩展的循环顺序随 ID 编排变化，而引擎输出确实依赖该顺序（见 §1
+  引擎语义发现）——所以等价性不靠"集合不变量"假设，靠**顺序保持重编号**保证。
 
 **硬验收协议**（沿用 TensorFIM gold 纪律）：
 - 同一事务集、同一阈值，分别以 (a) 原生稠密 ID 直喂、
