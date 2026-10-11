@@ -14,24 +14,11 @@ B 论文复用 A 论文的两台引擎。仓库链接来自两篇在投论文的
 
 | 引擎 | URL | 本地位置 | 状态 |
 |---|---|---|---|
-| AnyFIM | https://github.com/hap04210384/Anytime-Frequent-Itemset-Mining | `kimi_work/src/engine_anyfim/` | ⏳ 待克隆（本环境无法直连 GitHub，见下） |
-| TensorFIM | https://github.com/hap04210384/TensorFIM | `kimi_work/src/engine_tensorfim/` | ⏳ 待克隆 |
+| AnyFIM | https://github.com/hap04210384/Anytime-Frequent-Itemset-Mining | `kimi_work/src/engine_anyfim/` | ✅ 已就位（本地副本，commit f2fbd69，MIT） |
+| TensorFIM | https://github.com/hap04210384/TensorFIM | `kimi_work/src/engine_tensorfim/` | ✅ 已就位（本地副本，commit 7067017，含预编译引擎与 gold 集） |
 
-**已核实（2026-10-11）**：两个仓库均为公开可访问，README 完整。
-TensorFIM 含预编译 Windows x64 引擎与 gold 校验集；AnyFIM 含 CUDA/VS2022 工程与基线。
-
-## 手动克隆步骤（作者执行）
-
-在可访问 GitHub 的网络下运行：
-
-```bash
-cd "E:\20261010-paper-Musician meets AI character-02\kimi_work"
-git clone https://github.com/hap04210384/Anytime-Frequent-Itemset-Mining src/engine_anyfim
-git clone https://github.com/hap04210384/TensorFIM src/engine_tensorfim
-```
-
-或用浏览器在仓库页 Code → Download ZIP，解压后改名为上述目录名放入 `src/`。
-完成后告知，G3 引擎移植随即开始。
+**已核实（2026-10-11）**：本地副本 commit 与 GitHub main HEAD 逐字符一致；
+溯源登记见 `src/SOURCES.txt`。引擎源码按规则不入 B 的 git 库（.gitignore 已排除）。
 
 ## 许可证注意
 

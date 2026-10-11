@@ -3,6 +3,10 @@ data/raw/
 data/processed/
 results/
 
+# 引擎源码（A 论文资产，不入 B 仓库；本地副本见 src/SOURCES.txt 登记）
+/src/engine_anyfim/
+/src/engine_tensorfim/
+
 # 稿件（Manuscript.docx 由脚本从入库源生成，属构建产物，不入库）
 /Manuscript.docx
 
