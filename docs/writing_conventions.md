@@ -35,6 +35,10 @@ cp.comments = ""
 
 \* 通讯作者。一作 Xuemei Li；共同作者单位 1 为教师教育学院，单位 2 为电气与信息工程学院（均衢州学院）。
 
+**Acknowledgements:**
+
+> This work was supported by the Key Science and Technology Tackling Program of the Quzhou Municipal Bureau of Science and Technology under Grant 2025K192, and by the "Pioneer and Leading Goose+X" R&D Program of the Department of Science and Technology of Zhejiang Province under Grant 2024C01227.
+
 ## 3. 图表嵌入：EMF 格式
 
 - 所有图（matplotlib 生成）一律以 **EMF** 嵌入 Word，禁止贴 PNG/JPEG 位图。
