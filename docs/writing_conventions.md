@@ -9,22 +9,31 @@
 
 ## 2. Word 文档属性（元数据）
 
-- **作者（author）字段 = 第一作者姓名**，严禁出现 "Python"、"python-docx" 或任何工具名。
+- **作者（author）字段 = 通讯作者姓名（Yalong Zhang）**，严禁出现 "Python"、"python-docx" 或任何工具名。
 - 用 python-docx 生成时必须显式覆盖以下核心属性：
 
 ```python
 from docx import Document
 doc = Document()
 cp = doc.core_properties
-cp.author = "FIRST_AUTHOR_NAME"        # 第一作者姓名（见下）
-cp.last_modified_by = "FIRST_AUTHOR_NAME"
+cp.author = "Yalong Zhang"            # 通讯作者（见第 5 节署名表）
+cp.last_modified_by = "Yalong Zhang"
 cp.title = "Paper Title"
 cp.subject = ""
 cp.comments = ""
 ```
 
-- 第一作者姓名以本文件登记的为准（见第 5 节），投稿前检查
-  文件 → 信息 → 属性，确认作者栏正确。
+- 投稿前检查 文件 → 信息 → 属性，确认作者栏为 Yalong Zhang。
+
+## 2.1 稿件署名（2026-10-11 登记，论文 B 专用）
+
+**Authors:** Xuemei Li¹, Jianping Deng¹, Meng Huang², Bao Wang², Yalong Zhang²*
+
+**Affiliations:**
+1. Faculty of Teacher Education, Quzhou University, Quzhou 324000, China
+2. College of Electrical and Information Engineering, Quzhou University, Quzhou 324000, China
+
+\* 通讯作者。一作 Xuemei Li；共同作者单位 1 为教师教育学院，单位 2 为电气与信息工程学院（均衢州学院）。
 
 ## 3. 图表嵌入：EMF 格式
 
@@ -49,15 +58,16 @@ doc.add_picture("results/fig3.emf", width=Cm(8.5))
 
 - Word 内表格一律用 python-docx 原生表格（三线表样式），不用截图。
 
-## 5. 第一作者登记
+## 5. 作者登记（2026-10-11 已确认）
 
 | 条目 | 值 |
 |---|---|
-| 第一作者（中文） | 待作者确认后填写 |
-| 第一作者（英文，投稿用） | 待作者确认后填写 |
-| ORCID | 待补 |
-
-> 确认后把姓名填入本节及第 2 节代码模板，此后所有 Manuscript 生成脚本直接引用。
+| 稿件署名 | Xuemei Li¹, Jianping Deng¹, Meng Huang², Bao Wang², Yalong Zhang²* |
+| 一作 | Xuemei Li |
+| 通讯作者（= Word 元数据 author） | Yalong Zhang |
+| 单位 1 | Faculty of Teacher Education, Quzhou University, Quzhou 324000, China |
+| 单位 2 | College of Electrical and Information Engineering, Quzhou University, Quzhou 324000, China |
+| ORCID | 待补（论文 PDF 中曾见 0009-0000-7650-6006，待确认归属） |
 
 ## 6. 生成脚本位置
 
