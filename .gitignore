@@ -3,6 +3,9 @@ data/raw/
 data/processed/
 results/
 
+# 稿件（Manuscript.docx 由脚本从入库源生成，属构建产物，不入库）
+/Manuscript.docx
+
 # Python
 __pycache__/
 *.py[cod]
