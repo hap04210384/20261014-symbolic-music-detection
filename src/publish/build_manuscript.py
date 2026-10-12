@@ -35,8 +35,7 @@ AUTHORS = ("Xuemei Li\u00b9, Jianping Deng\u00b9, Meng Huang\u00b2, "
 AFFIL = ("\u00b9 Faculty of Teacher Education, Quzhou University, "
          "Quzhou 324000, China\n"
          "\u00b2 College of Electrical and Information Engineering, "
-         "Quzhou University, Quzhou 324000, China\n"
-         "* Corresponding author: Yalong Zhang")
+         "Quzhou University, Quzhou 324000, China")
 ACK = ("This work was supported by the Key Science and Technology "
        "Tackling Program of the Quzhou Municipal Bureau of Science and "
        "Technology under Grant 2025K192, and by the \u201cPioneer and "
@@ -399,6 +398,8 @@ def add_emf(doc: Document, name: str, width_cm: float, center=True) -> None:
     partname = f"/word/media/{name}.emf"
     pkg = doc.part.package
     for rel in doc.part.rels.values():
+        if rel.is_external:
+            continue
         if str(rel.target_part.partname) == partname:
             part = rel.target_part
             rid = rel.rId
@@ -419,43 +420,31 @@ def add_emf(doc: Document, name: str, width_cm: float, center=True) -> None:
 
 # ---------------------------------------------------------------- helpers
 def h1(doc, text):
-    p = doc.add_heading(text, level=1)
-    for r in p.runs:
-        r.font.color.rgb = RGBColor(0, 0, 0)
-        r.font.size = Pt(11)
-        r.font.name = "Times New Roman"
+    p = doc.add_paragraph(style="Heading 1")
+    p.add_run(text.upper())
 
 
 def h2(doc, text):
-    p = doc.add_heading(text, level=2)
-    for r in p.runs:
-        r.font.color.rgb = RGBColor(0, 0, 0)
-        r.font.size = Pt(10)
-        r.font.italic = True
-        r.font.name = "Times New Roman"
+    p = doc.add_paragraph(style="Heading 2")
+    p.add_run(text)
 
 
-def para(doc, text, indent=0.5, size=10, align="justify"):
+def para(doc, text, indent=0.36, size=10, align="justify"):
     p = doc.add_paragraph()
-    p.paragraph_format.first_line_indent = Cm(indent)
-    p.paragraph_format.space_after = Pt(3)
+    if indent:
+        p.paragraph_format.first_line_indent = Cm(indent)
+    p.paragraph_format.space_after = Pt(0)
     if align == "justify":
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     r = p.add_run(text)
-    r.font.size = Pt(size)
-    r.font.name = "Times New Roman"
+    if size != 10:
+        r.font.size = Pt(size)
     return p
 
 
 def caption(doc, text, size=9):
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(3)
-    p.paragraph_format.space_after = Pt(8)
-    r = p.add_run(text)
-    r.font.size = Pt(size)
-    r.font.bold = True
-    r.font.name = "Times New Roman"
+    p = doc.add_paragraph(style="Figure Caption")
+    p.add_run(text)
 
 
 def table(doc, header, rows, widths=None, size=9, title=None):
@@ -496,11 +485,15 @@ def _cell_edge(cell, edge, sz):
     borders.append(el)
 
 
-def three_line_table(doc, header, rows, size=8, title=None):
+def three_line_table(doc, header, rows, size=8, title=None, full=False):
     """Booktabs-style: heavy top rule, thin rule under header, heavy
-    bottom rule; no verticals."""
+    bottom rule; no verticals.  full=True places the table in a
+    single-column (spanning) section."""
+    if full:
+        switch_to(doc, SECT_2COL[0])
     if title:
-        caption(doc, title)
+        label, _, rest = title.partition(".")
+        tabletitle(doc, label.strip() + ".", rest.strip())
     t = doc.add_table(rows=1 + len(rows), cols=len(header))
     t.alignment = 1
     t.autofit = True
@@ -534,11 +527,21 @@ def three_line_table(doc, header, rows, size=8, title=None):
             if i == nrows - 1:
                 _cell_edge(cell, "bottom", 12)
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
+    if full:
+        switch_to(doc, SECT_1COL[0])
     return t
 
 
-def mono_block(doc, lines, size=7.5):
-    """Monospace block (pseudocode): single-cell bordered table."""
+def mono_block(doc, lines, size=7):
+    """Monospace block (pseudocode): single-cell bordered table, lines
+    wrapped to fit a 3.5-inch column."""
+    import textwrap
+    wrapped = []
+    for ln in lines:
+        wrapped.extend(textwrap.wrap(ln, width=54,
+                                     subsequent_indent="    ",
+                                     break_long_words=False)
+                       or [""])
     t = doc.add_table(rows=1, cols=1)
     t.alignment = 1
     cell = t.cell(0, 0)
@@ -546,7 +549,7 @@ def mono_block(doc, lines, size=7.5):
     p = cell.paragraphs[0]
     p.paragraph_format.space_after = Pt(0)
     p.paragraph_format.space_before = Pt(0)
-    for i, line in enumerate(lines):
+    for i, line in enumerate(wrapped):
         if i:
             p.add_run().add_break()
         r = p.add_run(line)
@@ -557,27 +560,74 @@ def mono_block(doc, lines, size=7.5):
     return t
 
 
+# ------------------------------------------------- IEEE template integration
+TEMPLATE = (ROOT / "IEEE-Transactions-Word-templates-and-instructions"
+            / "Transactions-template-and-instructions-on-how-to-create-"
+              "your-article-formatted (4).docx")
+
+# captured from the template at build start: sectPr of the one-column
+# front-matter section and of the two-column body section
+SECT_1COL = [None]
+SECT_2COL = [None]
+
+
+def switch_to(doc, sect_el):
+    """End the current section with a continuous break carrying
+    sect_el's properties (1-col or 2-col)."""
+    import copy as _copy
+    p = doc.add_paragraph()
+    pPr = p._p.get_or_add_pPr()
+    pPr.append(_copy.deepcopy(sect_el))
+
+
+def tabletitle(doc, label, title):
+    p = doc.add_paragraph(style="Table Title")
+    p.add_run(label)
+    p2 = doc.add_paragraph(style="Table Title")
+    p2.add_run(title)
+
+
+def full_width(doc, emit):
+    """Place content emitted by emit() in a one-column (spanning)
+    section inside the two-column body."""
+    switch_to(doc, SECT_2COL[0])
+    emit()
+    switch_to(doc, SECT_1COL[0])
+
+
 # ---------------------------------------------------------------- build
 def build() -> None:
+    import copy as _copy
     N = nums()
-    doc = Document()
-    # base style
-    st = doc.styles["Normal"]
-    st.font.name = "Times New Roman"
-    st.font.size = Pt(10)
-    st.element.rPr.rFonts.set(qn("w:eastAsia"), "Times New Roman")
+    # --- load IEEE Transactions template, keep styles & sections ------
+    doc = Document(str(TEMPLATE))
+    body = doc.element.body
+    sectPrs = list(body.iter(qn("w:sectPr")))
+    SECT_1COL[0] = _copy.deepcopy(sectPrs[0])   # one-column front matter
+    SECT_2COL[0] = _copy.deepcopy(sectPrs[-1])  # two-column body
+    # clear the template's instruction body, keep final sectPr
+    final_sect = body.find(qn("w:sectPr"))
+    for child in list(body):
+        if child is not final_sect:
+            body.remove(child)
 
-    # --- title block ------------------------------------------------------
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(TITLE)
-    r.font.size = Pt(14)
-    r.font.bold = True
-    r.font.name = "Times New Roman"
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(AUTHORS)
-    r.font.size = Pt(10)
+    # --- front matter (one column) -------------------------------------
+    p = doc.add_paragraph(style="Title")
+    p.add_run(TITLE)
+    doc.add_paragraph()  # spacer, as in the template
+
+    p = doc.add_paragraph(style="Authors")
+    for i, (name, mark) in enumerate([
+            ("Xuemei Li", "1"), ("Jianping Deng", "1"),
+            ("Meng Huang", "2"), ("Bao Wang", "2"),
+            ("Yalong Zhang", "2*")]):
+        if i:
+            p.add_run(", " if i < 4 else ", and ")
+        p.add_run(name)
+        r = p.add_run(mark)
+        r.font.superscript = True
+    doc.add_paragraph()  # spacer
+
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     for i, line in enumerate(AFFIL.split("\n")):
@@ -586,9 +636,23 @@ def build() -> None:
         r = p.add_run(line)
         r.font.size = Pt(9)
 
-    # --- abstract ---------------------------------------------------------
-    h1(doc, "Abstract")
-    para(doc,
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("*Corresponding author: Yalong Zhang (e-mail: "
+                  "[to be added]).")
+    r.font.size = Pt(9)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("Manuscript received [month] [day], 2026; revised "
+                  "[month] [day], 2026; accepted [month] [day], 2026.")
+    r.font.size = Pt(9)
+
+    # --- abstract / index terms ----------------------------------------
+    p = doc.add_paragraph(style="Abstract")
+    r = p.add_run("Abstract\u2014")
+    r.bold = True
+    r2 = p.add_run(
          "Detecting copied material in symbolic music corpora at publisher "
          "scale is hard because candidate systems must simultaneously "
          "guarantee recall over noisy transformations, stay interactive on "
@@ -614,13 +678,19 @@ def build() -> None:
          "96-100% correct attribution to the source piece. Case studies "
          f"on {N['e63_pairs']:,} in-the-wild duplicate pairs show the "
          "system localizing spliced segments and transposed covers with "
-         "publisher-readable alignment evidence.", indent=0)
-    p = doc.add_paragraph()
-    r = p.add_run("Keywords\u2014symbolic music; copy detection; "
-                  "plagiarism screening; frequent itemset mining; "
-                  "anytime algorithms; music information retrieval")
-    r.font.size = Pt(10)
-    r.font.italic = True
+         "publisher-readable alignment evidence.")
+    r2.bold = False
+    r2.font.size = Pt(9)
+    p = doc.add_paragraph(style="IndexTerms")
+    r = p.add_run("Index Terms\u2014")
+    r.bold = True
+    r2 = p.add_run("Anytime algorithms, copyright, music information "
+                   "retrieval, plagiarism screening, symbolic music.")
+    r2.bold = False
+    r2.font.size = Pt(9)
+
+    # continuous break into the two-column body
+    switch_to(doc, SECT_1COL[0])
 
     # --- I. introduction ----------------------------------------------------
     h1(doc, "I. Introduction")
@@ -792,11 +862,14 @@ def build() -> None:
          "Fig. 1 shows the pipeline. All layers operate on a shared "
          "event encoding; the screen and the confirmation use different "
          "tolerances by design.")
-    add_emf(doc, "fig1_architecture", 16.0)
-    caption(doc, "Fig. 1. Two-layer copy detection pipeline. L1 "
-                 "guarantees recall (sound evidence bound, anytime); L3 "
-                 "provides decision-grade precision and outputs alignment "
-                 "evidence.")
+    full_width(doc, lambda: (add_emf(doc, "fig1_architecture", 16.0),
+                             caption(doc, "Fig. 1. Two-layer copy "
+                                         "detection pipeline. L1 "
+                                         "guarantees recall (sound "
+                                         "evidence bound, anytime); L3 "
+                                         "provides decision-grade "
+                                         "precision and outputs "
+                                         "alignment evidence.")))
     h2(doc, "A. Problem statement and notation")
     para(doc,
          "A piece P = (e\u2081, \u2026, e_n) is a sequence of note "
@@ -1028,7 +1101,7 @@ def build() -> None:
     three_line_table(doc,
         ["Pieces", "Build (s)", "Mem (MB)", "p50 (ms)", "p95 (ms)",
          "Planted recall", "Jaccard p50 (ms)"],
-        e4_table_rows(), size=8,
+        e4_table_rows(), size=8, full=True,
         title="TABLE II. Index scaling and baseline feasibility; "
               "Jaccard scan infeasible beyond 50,707 pieces.")
     h2(doc, "B. Recall matrix and the evidence bound")
@@ -1048,7 +1121,7 @@ def build() -> None:
          "contract.")
     three_line_table(doc,
         ["Transformation", "Strength", "2 s", "4 s", "8 s", "16 s", "All"],
-        e1_table_rows(), size=8,
+        e1_table_rows(), size=8, full=True,
         title="TABLE III. Recall (%) of the L1 tolerant screen on 337 "
               "planted-copy cells (five seeds per cell; k_pitch = 2, "
               "k_bin = 1). Bold marks cells below 100 %.")
@@ -1100,11 +1173,13 @@ def build() -> None:
          "encodings\u2014pop repertoire shares large amounts of "
          "grid-quantized material\u2014and it motivates the "
          "confirmation layer.")
-    add_emf(doc, "fig_e13_margins", 16.0)
-    caption(doc, "Fig. 6. Donor score margin (donor minus best "
-                 "non-donor) on 238 hard-negative fragments; the "
-                 "annotated rate is the fragment-level flag rate of "
-                 "each layer.")
+    full_width(doc, lambda: (add_emf(doc, "fig_e13_margins", 16.0),
+                             caption(doc, "Fig. 6. Donor score margin "
+                                         "(donor minus best non-donor) "
+                                         "on 238 hard-negative fragments; "
+                                         "the annotated rate is the "
+                                         "fragment-level flag rate of "
+                                         "each layer.")))
     three_line_table(doc,
         ["Span (s)", "Fragments", "L1 tolerant FP (%)",
          "L2 verbatim FP (%)", "L2 donor in top-20 (%)"],
@@ -1137,10 +1212,11 @@ def build() -> None:
     caption(doc, "Fig. 7. Confirmation operating curves: donor recall "
                  "versus fragment-level FP over \u03c1, labelled by "
                  "threshold, for three anchor-tolerance regimes.")
-    add_emf(doc, "fig5_cascade", 16.0)
-    caption(doc, "Fig. 8. (a) Operating points of the three systems on "
-                 "hard negatives; (b) donor retention in the top-C "
-                 "candidate feed.")
+    full_width(doc, lambda: (add_emf(doc, "fig5_cascade", 16.0),
+                             caption(doc, "Fig. 8. (a) Operating points "
+                                         "of the three systems on hard "
+                                         "negatives; (b) donor retention "
+                                         "in the top-C candidate feed.")))
     three_line_table(doc,
         ["Layer / system", "Recall", "Fragment-level FP", "Contract"],
         [["L1 tolerant screen", "100%",
@@ -1166,11 +1242,14 @@ def build() -> None:
          "grids monotonically reduce false positives at sub-linear "
          "vocabulary growth. Fig. 9 plots the three ablation families "
          "and Table IX tabulates them.")
-    add_emf(doc, "fig_e5_ablation", 16.0)
-    caption(doc, "Fig. 9. Component ablations: (a) evidence span "
-                 "length; (b) tolerance vector (bars: false "
-                 "candidates, log scale; dashed: recall, right axis); "
-                 "(c) quantization grid granularity.")
+    full_width(doc, lambda: (add_emf(doc, "fig_e5_ablation", 16.0),
+                             caption(doc, "Fig. 9. Component ablations: "
+                                         "(a) evidence span length; "
+                                         "(b) tolerance vector (bars: "
+                                         "false candidates, log scale; "
+                                         "dashed: recall, right axis); "
+                                         "(c) quantization grid "
+                                         "granularity.")))
     three_line_table(doc,
         ["Ablation", "Setting", "Recall", "False candidates",
          "Query p50 (ms)"],
@@ -1314,15 +1393,15 @@ def build() -> None:
     # --- acknowledgements / references --------------------------------------------
     h1(doc, "Acknowledgment")
     para(doc, ACK, indent=0)
-    h1(doc, "References")
+    p = doc.add_paragraph(style="Reference Head")
+    p.add_run("References")
     for i, ref in enumerate(REFERENCES, 1):
-        p = doc.add_paragraph()
-        p.paragraph_format.space_after = Pt(2)
-        p.paragraph_format.left_indent = Cm(0.75)
-        p.paragraph_format.first_line_indent = Cm(-0.75)
-        r = p.add_run(f"[{i}]\t{ref}")
-        r.font.size = Pt(9)
-        r.font.name = "Times New Roman"
+        p = doc.add_paragraph(style="References")
+        pf = p.paragraph_format
+        pf.left_indent = Cm(0.75)
+        pf.first_line_indent = Cm(-0.75)
+        # References style auto-numbers the list; do NOT add a literal "[n]" prefix
+        p.add_run(ref)
 
     # --- core properties ------------------------------------------------------------
     cp = doc.core_properties
