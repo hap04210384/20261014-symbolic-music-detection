@@ -172,6 +172,139 @@ def e1_table_rows():
     return out
 
 
+def e2_table_rows():
+    """Donor evidence margin versus theoretical bound, per transform."""
+    import numpy as np
+    rows = load("e2/bounds.jsonl")
+    order = ["verbatim", "transpose", "tempo", "split_merge",
+             "reinstrument", "transcribe"]
+    names = {"verbatim": "Verbatim", "transpose": "Transpose",
+             "tempo": "Tempo scaling", "split_merge": "Split\u2013merge",
+             "reinstrument": "Re-instrumentation",
+             "transcribe": "Transcription noise"}
+    out = []
+    for tkey in order:
+        sub = [r for r in rows if r["transform"] == tkey]
+        margins = [r["donor_score"] - r["bound"] for r in sub]
+        viol = sum(1 for m in margins if m < 0)
+        out.append([names[tkey], str(len(sub)),
+                    f"{float(np.mean(margins)):.1f}",
+                    f"{min(margins):.0f}",
+                    (f"{viol}", viol > 0)])
+    return out
+
+
+def e3_table_rows():
+    """Anytime schedules on 16 s spans: open-candidate bound and donor
+    recovery per budget fraction."""
+    import numpy as np
+    rows = [r for r in load("e3/anytime.jsonl") if r["length_s"] == 16]
+    fracs = sorted({r["fraction"] for r in rows})
+    out = []
+    for f in fracs:
+        line = [f"{f:.0%}"]
+        for order in ("rare", "random", "hot"):
+            sub = [r for r in rows if r["order"] == order
+                   and r["fraction"] == f]
+            open_bound = float(np.mean([r["n_hits"] + r["remaining_bound"]
+                                        for r in sub]))
+            line.append(f"{open_bound:.1f}")
+        sub = [r for r in rows if r["fraction"] == f]
+        rec = float(np.mean([r["donor_found"] for r in sub])) * 100
+        line.append(f"{rec:.0f}")
+        out.append(line)
+    return out
+
+
+def e4_table_rows():
+    """Scaling table: ours versus Jaccard-scan baseline."""
+    rows = sorted(load("e4/scaling.jsonl"), key=lambda r: r["n_pieces"])
+    out = []
+    for r in rows:
+        o = r["ours"]
+        jac = r.get("jaccard_scan") or {}
+        jp = jac.get("query_p50_ms")
+        out.append([f"{r['n_pieces']:,}", f"{o['build_secs']:.2f}",
+                    f"{o['peak_mem_mb']:.0f}",
+                    f"{o['query_p50_ms']:.1f}", f"{o['query_p95_ms']:.1f}",
+                    o["recall"],
+                    ("infeasible" if jp is None else f"{jp:.0f}")])
+    return out
+
+
+def e13_table_rows():
+    """Hard-negative screening by fragment length + overall row."""
+    rows = load("e13/v2_screening.jsonl")
+
+    def agg(sub):
+        n = len(sub)
+        tfp = sum(1 for r in sub if len(r["tolerant"]["fp_pool"]) > 0)
+        vfp = sum(1 for r in sub if len(r["verbatim"]["fp_pool"]) > 0)
+        v20 = sum(1 for r in sub if r["verbatim"]["top20"])
+        return [str(n), f"{tfp / n * 100:.1f}", f"{vfp / n * 100:.1f}",
+                f"{v20 / n * 100:.1f}"]
+
+    out = []
+    for L in sorted({r["len_s"] for r in rows}):
+        out.append([f"{L}"] + agg([r for r in rows if r["len_s"] == L]))
+    out.append(["All"] + agg(rows))
+    return out
+
+
+def e14_table_rows():
+    """Confirmation trade-off: recall / FP per regime and rho."""
+    import numpy as np
+    rows = load("e14/confirm.jsonl")
+    regimes = [("strict", "Strict anchors"),
+               ("mid", "Mid tolerance"), ("loose", "Loose tolerance")]
+    out = []
+    for key, label in regimes:
+        line = [label]
+        for rho in ("0.3", "0.4", "0.5", "0.6"):
+            grid = [r[key]["rho_grid"][rho] for r in rows]
+            rec = float(np.mean([g["donor_confirmed"] for g in grid])) * 100
+            fp = float(np.mean([len(g["fp_pool"]) > 0 for g in grid])) * 100
+            line.append(f"{rec:.1f} / {fp:.1f}")
+        out.append(line)
+    return out
+
+
+def e5_table_rows():
+    """Component ablation rows."""
+    rows = load("e5/ablation.jsonl")
+    out = []
+    for r in rows:
+        if r["ablation"] == "E5.4_L":
+            setting = f"span factor {r['factor']:.2f}\u00d7"
+        elif r["ablation"] == "E5.5_k":
+            setting = (f"k = ({r['k_pitch']}, {r['k_bin']}, "
+                       f"{r['k_vel']})")
+        else:
+            setting = f"{r['grid_ms']} ms grid"
+        p50 = r.get("wall_p50_ms")
+        out.append([r["ablation"].replace("E5.", "E5."), setting,
+                    r["recall"], f"{r['false_candidates']:,}",
+                    ("\u2014" if p50 is None else f"{p50:.1f}")])
+    return out
+
+
+def e62_table_rows():
+    """Memorization spectrum: detection % / source-attribution % per
+    n-gram order m and copy probability lambda."""
+    import numpy as np
+    rows = load("e62/memorization.jsonl")
+    out = []
+    for m in (2, 4, 8):
+        line = [str(m)]
+        for lam in (0.0, 0.25, 0.5, 0.75, 1.0):
+            sub = [r for r in rows if r["m"] == m and r["lam"] == lam]
+            det = float(np.mean([r["confirmed"] for r in sub])) * 100
+            attr = float(np.mean([r["is_source"] for r in sub])) * 100
+            line.append(f"{det:.0f} / {attr:.0f}")
+        out.append(line)
+    return out
+
+
 # ---------------------------------------------------------------- EMF part
 _EMF_XML = """<w:drawing \
 xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" \
@@ -602,7 +735,8 @@ def build() -> None:
     h1(doc, "V. Results")
     h2(doc, "A. Scale and baseline feasibility")
     para(doc,
-         f"Fig. 2 reports scaling on subsampled corpora. Index build "
+         f"Fig. 2 reports scaling on subsampled corpora and Table I "
+         f"gives the corresponding numbers. Index build "
          f"reaches {N['e4_build']} s at {N['e4_max']:,} pieces and query "
          f"latency {N['e4_p50']} ms (p50), with planted recall 100% at "
          "every size. The set-Jaccard scan, the strongest naive "
@@ -617,9 +751,16 @@ def build() -> None:
     caption(doc, "Fig. 2. Index build and query latency versus corpus "
                  "size (log-log); planted recall 100% at all sizes; "
                  "Jaccard scan baseline shown where feasible.")
+    three_line_table(doc,
+        ["Pieces", "Build (s)", "Mem (MB)", "p50 (ms)", "p95 (ms)",
+         "Planted recall", "Jaccard p50 (ms)"],
+        e4_table_rows(), size=8,
+        title="TABLE I. Index scaling and baseline feasibility; "
+              "Jaccard scan infeasible beyond 50,707 pieces.")
     h2(doc, "B. Recall matrix and the evidence bound")
     para(doc,
-         f"Table I summarizes the 337-cell recall matrix. Verbatim "
+         f"Table II summarizes and Fig. 3 visualizes the 337-cell "
+         f"recall matrix. Verbatim "
          f"cells hit 100% as constructed; overall recall is "
          f"{N['e1_ok']}/{N['e1_total']} = "
          f"{N['e1_ok'] / N['e1_total'] * 100:.1f}%, and every failure "
@@ -628,29 +769,50 @@ def build() -> None:
          f"Fig. 4 verifies the bound: across all "
          f"{N['e2_n']} cells the measured donor evidence never falls "
          f"below the theoretical lower bound ({N['e2_viol']} "
-         "violations), which is the empirical anchor of the recall "
+         "violations; margins in Table III), which is the empirical "
+         "anchor of the recall "
          "contract.")
     three_line_table(doc,
         ["Transformation", "Strength", "2 s", "4 s", "8 s", "16 s", "All"],
         e1_table_rows(), size=8,
-        title="TABLE I. Recall (%) of the L1 tolerant screen on 337 "
+        title="TABLE II. Recall (%) of the L1 tolerant screen on 337 "
               "planted-copy cells (five seeds per cell; k_pitch = 2, "
               "k_bin = 1). Bold marks cells below 100 %.")
+    add_emf(doc, "fig_e1_heatmap", 8.0)
+    caption(doc, "Fig. 3. Recall heatmap of the 337-cell matrix; rows "
+                 "are transformation and strength, columns span length. "
+                 "The three sub-100 % cells pair extreme noise with the "
+                 "shortest spans.")
+    three_line_table(doc,
+        ["Transformation", "Cells", "Mean margin", "Min margin",
+         "Violations"],
+        e2_table_rows(), size=8,
+        title="TABLE III. Donor evidence margin (donor score minus "
+              "theoretical lower bound) per transformation; a negative "
+              "margin would be a bound violation.")
     add_emf(doc, "fig4_bounds", 8.0)
     caption(doc, "Fig. 4. Measured donor evidence versus theoretical "
                  "lower bound, 337 adversarial cells; zero violations.")
     h2(doc, "C. Anytime behaviour")
     para(doc,
-         f"Fig. 3 shows the open-candidate bound as the rare-first "
-         "schedule consumes its budget on 16-second spans. At half "
+         f"Fig. 5 shows the open-candidate bound as the rare-first "
+         "schedule consumes its budget on 16-second spans, and "
+         "Table IV quantifies all three schedules. At half "
          f"budget, rare-first keeps {N['e3_rare']:.1f} candidates open "
          f"versus {N['e3_rand']:.1f} (random) and {N['e3_hot']:.1f} "
          "(hot-first); donor recovery at full budget is 100% under all "
          "orders, confirming that the scheduling advantage is bound "
          "quality, not recall.")
     add_emf(doc, "fig3_anytime", 8.0)
-    caption(doc, "Fig. 3. Open-candidate bound versus processed budget "
+    caption(doc, "Fig. 5. Open-candidate bound versus processed budget "
                  "for three schedules; 16 s spans.")
+    three_line_table(doc,
+        ["Budget", "Rare-first open", "Random open", "Hot-first open",
+         "Donor recovery (%)"],
+        e3_table_rows(), size=8,
+        title="TABLE IV. Anytime schedules on 16 s spans: mean "
+              "open-candidate bound (hits plus remaining bound) and "
+              "donor recovery per budget fraction.")
     h2(doc, "D. The key negative result: screening is not deciding")
     para(doc,
          "On the hard-negative pools, the tolerant screen alone "
@@ -658,25 +820,68 @@ def build() -> None:
          "raising the threshold cannot repair it: recall falls below "
          "80% before the false-positive rate reaches 43%. Verbatim "
          "counts alone rank well (donor in top-20: 93.7%) but still "
-         "flag 22% of fragments. This is a property of item-level "
+         "flag 22% of fragments. Fig. 6 and Table V break the "
+         "phenomenon down by donor-margin distribution and fragment "
+         "length. This is a property of item-level "
          "encodings\u2014pop repertoire shares large amounts of "
          "grid-quantized material\u2014and it motivates the "
          "confirmation layer.")
+    add_emf(doc, "fig_e13_margins", 16.0)
+    caption(doc, "Fig. 6. Donor score margin (donor minus best "
+                 "non-donor) on 238 hard-negative fragments; the "
+                 "annotated rate is the fragment-level flag rate of "
+                 "each layer.")
+    three_line_table(doc,
+        ["Span (s)", "Fragments", "L1 tolerant FP (%)",
+         "L2 verbatim FP (%)", "L2 donor in top-20 (%)"],
+        e13_table_rows(), size=8,
+        title="TABLE V. Single-layer screening on style-similar hard "
+              "negatives (80 donors, transcribed fragments), by "
+              "fragment length.")
     h2(doc, "E. Confirmation precision and the cascade")
     para(doc,
          f"Strict-tolerance chain confirmation reaches a 2.1% "
          f"fragment-level false-positive rate at 83.9% recall "
-         f"(\u03c1=0.5), and 7.2% at 98.3% recall (\u03c0=0.4). "
-         f"Table II places the full cascade against its single-layer "
+         f"(\u03c1=0.5), and 7.2% at 98.3% recall (\u03c0=0.4); "
+         f"Table VI and Fig. 7 map the full recall/FP trade-off "
+         f"over three anchor-tolerance regimes and four contiguity "
+         f"thresholds. "
+         f"Table VII places the full cascade against its single-layer "
          "ablations. The cascade's remaining bottleneck is candidate "
          f"retention: verbatim top-C keeps {N['e7_ret20'] * 100:.1f}% "
          f"(C=20) and {N['e7_ret50'] * 100:.1f}% (C=50) of donors; the "
          "union of tolerant and verbatim top-C feeds\u2014adopted in "
          "the final system\u2014lifts retention above 99%.")
+    three_line_table(doc,
+        ["Anchor tolerance", "\u03c1 = 0.3", "\u03c1 = 0.4",
+         "\u03c1 = 0.5", "\u03c1 = 0.6"],
+        e14_table_rows(), size=8,
+        title="TABLE VI. Confirmation recall / fragment-level FP (%) "
+              "by anchor-tolerance regime and contiguity threshold \u03c1 "
+              "(236 hard-negative fragments).")
+    add_emf(doc, "fig_e14_rho", 8.0)
+    caption(doc, "Fig. 7. Confirmation operating curves: donor recall "
+                 "versus fragment-level FP over \u03c1, labelled by "
+                 "threshold, for three anchor-tolerance regimes.")
     add_emf(doc, "fig5_cascade", 16.0)
-    caption(doc, "Fig. 5. (a) Operating points of the three systems on "
+    caption(doc, "Fig. 8. (a) Operating points of the three systems on "
                  "hard negatives; (b) donor retention in the top-C "
                  "candidate feed.")
+    three_line_table(doc,
+        ["Layer / system", "Recall", "Fragment-level FP", "Contract"],
+        [["L1 tolerant screen", "100%",
+          "92.7% (t=0.5|q|); no threshold reaches <50%",
+          "provable recall + anytime bound"],
+         ["L2 verbatim rank (top-1)", "58.8% top-1 / 93.7% top-20",
+          "22.3%", "no guarantee; per-corpus tuning"],
+         ["Screen + confirm (\u03c1=0.5)", f"{N['e7_c50_r5'] * 100:.1f}%",
+          f"{N['e7_c50_f5'] * 100:.1f}%", "decision-grade"],
+         ["Screen + confirm (\u03c1=0.4)", f"{N['e7_c50_r4'] * 100:.1f}%",
+          f"{N['e7_c50_f4'] * 100:.1f}%",
+          "high-recall operating point"]],
+        size=8,
+        title="TABLE VII. Layer comparison on style-similar hard "
+              "negatives (233 transcribed fragments, 80 donors).")
     h2(doc, "F. Component ablations")
     para(doc,
          "Ablations over the confirmation and screening components "
@@ -685,8 +890,20 @@ def build() -> None:
          "applies; false positives and latency trade off along the "
          "tolerance vector exactly as the bound predicts; and finer "
          "grids monotonically reduce false positives at sub-linear "
-         "vocabulary growth. Numbers are tabulated in the lineage "
-         "document accompanying the code release.")
+         "vocabulary growth. Fig. 9 plots the three ablation families "
+         "and Table VIII tabulates them.")
+    add_emf(doc, "fig_e5_ablation", 16.0)
+    caption(doc, "Fig. 9. Component ablations: (a) evidence span "
+                 "length; (b) tolerance vector (bars: false "
+                 "candidates, log scale; dashed: recall, right axis); "
+                 "(c) quantization grid granularity.")
+    three_line_table(doc,
+        ["Ablation", "Setting", "Recall", "False candidates",
+         "Query p50 (ms)"],
+        e5_table_rows(), size=8,
+        title="TABLE VIII. Component ablations on the 29-cell planted "
+              "audit; false candidates measured on the hard-negative "
+              "pool.")
 
     # --- VI. real world -------------------------------------------------------
     h1(doc, "VI. Real-World Studies")
@@ -697,7 +914,8 @@ def build() -> None:
          "probability \u03bb, sweeping m\u2208{2,4,8} and "
          "\u03bb\u2208{0, 0.25, ..., 1}; 750 generated pieces are "
          "screened with the production cascade. Detection "
-         "(Fig. 6) rises monotonically: 26-34% at \u03bb=0\u2014these "
+         "(Fig. 10, Table IX) rises monotonically: 26-34% at "
+         "\u03bb=0\u2014these "
          "residual hits are style-level shared structures, attributed "
          "to the source piece in only 2-4% of cases\u2014through 44-56% "
          f"at \u03bb=0.5, to {N['e62_l1'] * 100:.0f}% at \u03bb=1 with "
@@ -707,27 +925,48 @@ def build() -> None:
          "chain-based confirmation that mirrors the distributed-"
          "memorization blind spot of sequential detectors.")
     add_emf(doc, "fig6_memorization", 8.0)
-    caption(doc, "Fig. 6. Detection rate (bars) and source attribution "
+    caption(doc, "Fig. 10. Detection rate (bars) and source attribution "
                  "(ticks) over the memorization spectrum, by n-gram "
                  "order.")
+    three_line_table(doc,
+        ["m", "\u03bb = 0", "\u03bb = 0.25", "\u03bb = 0.5",
+         "\u03bb = 0.75", "\u03bb = 1"],
+        e62_table_rows(), size=8,
+        title="TABLE IX. Memorization spectrum: detection % / correct "
+              "source-attribution % per cell (50 generated pieces per "
+              "cell; order-m pitch n-gram mixed with per-note copy at "
+              "probability \u03bb).")
     h2(doc, "B. Case studies in the wild")
     para(doc,
          f"Screening all 3,000 corpus pieces against each other "
          f"(exact and interval-sketch dual index) surfaces "
          f"{N['e63_pairs']:,} candidate duplicate pairs\u2014Lakh is, "
          "in large part, many transcriptions of the same commercial "
-         "repertoire. Four publisher-style cases (Table III) show the "
+         "repertoire. Four publisher-style cases (Table X) show the "
          "evidence a human adjudicator receives: an identical "
          "transcription pair aligns note-for-note (3,200/3,200); a "
          "+3-semitone transposed cover is fully recovered with the "
          "transposition correctly estimated at \u22123; a piece with a "
          "30-second span of another work spliced into its middle is "
-         "localized to the exact segment (Fig. 7); and a "
+         "localized to the exact segment (Fig. 11); and a "
          "style-similar negative is correctly rejected.")
     add_emf(doc, "fig7_case", 8.0)
-    caption(doc, "Fig. 7. Alignment map for the spliced-span case: "
+    caption(doc, "Fig. 11. Alignment map for the spliced-span case: "
                  "query note index versus corpus piece note index; the "
                  "diagonal band is the copied 30 s segment.")
+    three_line_table(doc,
+        ["Case", "Aligned", "Longest segment", "Verdict"],
+        [["Identical transcription pair", "3,200 / 3,200 notes",
+          "3,200", "confirmed copy"],
+         ["Transposed cover (+3 st, synth.)", "3,200 / 3,200",
+          "3,200 (\u0394=\u22123 st)", "confirmed, transposition "
+          "estimated correctly"],
+         ["Spliced 30 s span (synth.)", "1,680",
+          "1,593", "confirmed partial reuse"],
+         ["Style-similar negative", "31", "1",
+          "rejected"]],
+        size=8,
+        title="TABLE X. Case-study evidence summary (E6.3).")
 
     # --- VII. discussion --------------------------------------------------------
     h1(doc, "VII. Discussion")
@@ -760,34 +999,6 @@ def build() -> None:
          "two exposed boundaries: fragmented memorization below the "
          "contiguity threshold, and recall guarantees under "
          "transformations outside the current tolerance envelope.")
-
-    # --- tables -------------------------------------------------------------------
-    h1(doc, "Tables")
-    table(doc,
-          ["Layer / system", "Recall", "Fragment-level FP", "Contract"],
-          [["L1 tolerant screen", "100%",
-            "92.7% (t=0.5|q|); no threshold reaches <50%",
-            "provable recall + anytime bound"],
-           ["L2 verbatim rank (top-1)", "58.8% top-1 / 93.7% top-20",
-            "22.3%", "no guarantee; per-corpus tuning"],
-           ["Screen + confirm (\u03c1=0.5)", f"{N['e7_c50_r5'] * 100:.1f}%",
-            f"{N['e7_c50_f5'] * 100:.1f}%", "decision-grade"],
-           ["Screen + confirm (\u03c1=0.4)", f"{N['e7_c50_r4'] * 100:.1f}%",
-            f"{N['e7_c50_f4'] * 100:.1f}%", "high-recall operating point"]],
-          title="TABLE II. Layer comparison on style-similar hard "
-                "negatives (233 transcribed fragments, 80 donors).")
-    table(doc,
-          ["Case", "Aligned", "Longest segment", "Verdict"],
-          [["Identical transcription pair", "3,200 / 3,200 notes",
-            "3,200", "confirmed copy"],
-           ["Transposed cover (+3 st, synth.)", "3,200 / 3,200",
-            "3,200 (\u0394=\u22123 st)", "confirmed, transposition "
-            "estimated correctly"],
-           ["Spliced 30 s span (synth.)", "1,680",
-            "1,593", "confirmed partial reuse"],
-           ["Style-similar negative", "31", "1",
-            "rejected"]],
-          title="TABLE III. Case-study evidence summary (E6.3).")
 
     # --- acknowledgements / references --------------------------------------------
     h1(doc, "Acknowledgment")

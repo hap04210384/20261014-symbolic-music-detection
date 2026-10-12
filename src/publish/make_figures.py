@@ -387,6 +387,174 @@ def fig7_case() -> None:
     save(fig, "fig7_case")
 
 
+# ---------------------------------------------------------------- new figs
+def _e1_groups():
+    """Shared group order for the recall matrix (Table I / heatmap)."""
+    return [
+        ("Verbatim", "verbatim", [("identity", "None")]),
+        ("Transpose", "transpose",
+         [(f"\u00b1{s} st", str(s)) for s in (1, 2, 4, 6)]),
+        ("Tempo", "tempo",
+         [("\u00d71.05", "1.05"), ("\u00d71.10", "1.1"), ("\u00d71.20", "1.2")]),
+        ("Split\u2013merge", "split_merge",
+         [("p=0.10", "0.1"), ("p=0.20", "0.2"), ("p=0.30", "0.3")]),
+        ("Re-instrument", "reinstrument",
+         [("p=0.10", "0.1"), ("p=0.25", "0.25"), ("p=0.40", "0.4")]),
+        ("Transcribe", "transcribe",
+         [("15 ms/4 %", "[15, 0.04]"), ("30 ms/8 %", "[30, 0.08]"),
+          ("60 ms/15 %", "[60, 0.15]")]),
+    ]
+
+
+def fig_e1_heatmap() -> None:
+    """Recall (%) heatmap over the 337-cell matrix: 17 transform x
+    strength rows x 4 span lengths."""
+    rows = load("e1/matrix.jsonl")
+    lengths = [2, 4, 8, 16]
+    labels, mat = [], []
+    for gname, tkey, slist in _e1_groups():
+        for si, (slabel, skey) in enumerate(slist):
+            sub = [r for r in rows if r["transform"] == tkey
+                   and str(r["strength"]) == skey]
+            labels.append(gname if si == 0 else "" )
+            mat.append([
+                100.0 * sum(1 for r in sub if r["length_s"] == L and r["hit"])
+                / max(1, sum(1 for r in sub if r["length_s"] == L))
+                for L in lengths])
+    M = np.array(mat)
+    fig, ax = plt.subplots(figsize=(3.3, 5.0))
+    im = ax.imshow(M, cmap="RdYlGn", vmin=75, vmax=100, aspect="auto")
+    ax.set_xticks(range(4), [f"{L} s" for L in lengths])
+    ax.set_yticks(range(len(labels)),
+                  [f"{g}  {s}" if g else s
+                   for (g, s) in zip(labels,
+                                     [sl for _, _, slist in _e1_groups()
+                                      for sl, _ in slist])])
+    ax.xaxis.set_ticks_position("top")
+    ax.tick_params(length=0, labelsize=6.5)
+    for i in range(M.shape[0]):
+        for j in range(M.shape[1]):
+            miss = M[i, j] < 100
+            ax.text(j, i, f"{M[i, j]:.0f}", ha="center", va="center",
+                    fontsize=6, weight="bold" if miss else "normal",
+                    color="#7f0000" if miss else "white")
+    for e in ["top", "right", "bottom", "left"]:
+        ax.spines[e].set_visible(False)
+    cb = fig.colorbar(im, ax=ax, shrink=0.5, pad=0.02)
+    cb.ax.tick_params(labelsize=6)
+    cb.set_label("recall (%)", fontsize=6.5)
+    save(fig, "fig_e1_heatmap")
+
+
+def fig_e13_margins() -> None:
+    """Why screening is not deciding: score margins of the true donor
+    versus the rest of the pool on hard negatives."""
+    rows = load("e13/v2_screening.jsonl")
+    tol_margins = [r["tolerant"]["margin"] for r in rows]
+    verb_margins = [r["verbatim"]["margin"] for r in rows]
+    tol_flag = [len(r["tolerant"]["fp_pool"]) > 0 for r in rows]
+    verb_flag = [len(r["verbatim"]["fp_pool"]) > 0 for r in rows]
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.4))
+    for ax, margins, flag, title in [
+            (axes[0], tol_margins, tol_flag,
+             "(a) L1 tolerant screen: donor margin"),
+            (axes[1], verb_margins, verb_flag,
+             "(b) L2 verbatim: donor margin")]:
+        ax.hist(margins, bins=np.arange(-1.5, 42, 1.5) - 0.75,
+                color="#7f9ec9", ec="#4a6fa5", lw=0.4)
+        ax.axvline(0, color="#c0392b", lw=1.2, ls="--")
+        ax.text(0.97, 0.96, f"{np.mean(flag) * 100:.0f}% of fragments\n"
+                "flagged", transform=ax.transAxes, ha="right", va="top",
+                fontsize=7)
+        ax.set_xlabel("donor score minus best non-donor", fontsize=7.5)
+        ax.set_ylabel("fragments", fontsize=7.5)
+        ax.set_title(title, fontsize=8)
+        ax.tick_params(labelsize=7)
+        ax.set_xlim(-2, 41)
+    save(fig, "fig_e13_margins")
+
+
+def fig_e14_rho() -> None:
+    """Confirmation recall / FP trade-off over the tolerance regimes
+    and contiguity thresholds rho."""
+    rows = load("e14/confirm.jsonl")
+    regimes = [("strict", "#1f5fb4", "s", "strict"),
+               ("mid", "#c0392b", "o", "mid"),
+               ("loose", "#27ae60", "^", "loose")]
+    fig, ax = plt.subplots(figsize=(3.4, 2.5))
+    for key, color, marker, label in regimes:
+        rec, fp = [], []
+        for rho in ("0.3", "0.4", "0.5", "0.6"):
+            grid = [r[key]["rho_grid"][rho] for r in rows]
+            rec.append(100.0 * np.mean([g["donor_confirmed"] for g in grid]))
+            fp.append(100.0 * np.mean([len(g["fp_pool"]) > 0 for g in grid]))
+        ax.plot(fp, rec, marker=marker, ms=3.5, lw=1, color=color,
+                label=label)
+        for rho, x, y in zip(("0.3", "0.4", "0.5", "0.6"), fp, rec):
+            ax.annotate(rho, (x, y), textcoords="offset points",
+                        xytext=(4, 3), fontsize=5.5, color=color)
+    ax.set_xlabel("fragment-level FP (%)", fontsize=7.5)
+    ax.set_ylabel("donor recall (%)", fontsize=7.5)
+    ax.set_title("contiguity threshold \u03c1 by anchor tolerance",
+                 fontsize=8)
+    ax.legend(fontsize=6.5, frameon=False)
+    ax.grid(True, lw=0.3, alpha=0.4)
+    ax.tick_params(labelsize=7)
+    save(fig, "fig_e14_rho")
+
+
+def fig_e5_ablation() -> None:
+    """Component ablations: (a) span length, (b) tolerance vector,
+    (c) grid granularity."""
+    rows = load("e5/ablation.jsonl")
+    L = [r for r in rows if r["ablation"] == "E5.4_L"]
+    K = [r for r in rows if r["ablation"] == "E5.5_k"]
+    G = [r for r in rows if r["ablation"] == "E5.7_grid"]
+    fig, axes = plt.subplots(1, 3, figsize=(6.9, 2.2))
+
+    ax = axes[0]
+    x = [r["factor"] for r in L]
+    y = [r["false_candidates"] for r in L]
+    ax.plot(x, y, "o-", ms=3.5, lw=1, color="#1f5fb4")
+    ax.set_xlabel("span length factor L", fontsize=7.5)
+    ax.set_ylabel("false candidates", fontsize=7.5)
+    ax.set_title("(a) evidence span E5.4", fontsize=8)
+
+    ax = axes[1]
+    labels = [f"({r['k_pitch']},{r['k_bin']},{r['k_vel']})" for r in K]
+    y = [r["false_candidates"] for r in K]
+    recall = [int(r["recall"].split("/")[0]) / int(r["recall"].split("/")[1])
+              for r in K]
+    ax.bar(range(len(K)), y, color="#7f9ec9", ec="#4a6fa5", lw=0.5)
+    ax.set_yscale("log")
+    ax.set_xticks(range(len(K)))
+    ax.set_xticklabels(labels, fontsize=6, rotation=45)
+    ax2 = ax.twinx()
+    ax2.plot(range(len(K)), [v * 100 for v in recall], "s--", ms=3,
+             lw=1, color="#c0392b")
+    ax2.set_ylim(60, 110)
+    ax2.set_ylabel("recall (%)", fontsize=7, color="#c0392b")
+    ax2.tick_params(labelsize=6.5, colors="#c0392b")
+    ax.set_ylabel("false candidates (log)", fontsize=7.5)
+    ax.set_title("(b) tolerance vector (kp,kb,kv) E5.5", fontsize=8)
+
+    ax = axes[2]
+    labels = [f"{r['grid_ms']} ms" for r in G]
+    y = [r["false_candidates"] for r in G]
+    ax.plot(range(len(G)), y, "o-", ms=3.5, lw=1, color="#1f5fb4",
+            label="false candidates")
+    ax.set_xticks(range(len(G)))
+    ax.set_xticklabels(labels, fontsize=6.5)
+    ax.set_xlabel("quantization grid", fontsize=7.5)
+    ax.set_ylabel("false candidates", fontsize=7.5)
+    ax.set_title("(c) grid granularity E5.7", fontsize=8)
+
+    for ax in axes:
+        ax.tick_params(labelsize=7)
+        ax.grid(True, lw=0.3, alpha=0.4)
+    save(fig, "fig_e5_ablation")
+
+
 ALL = {n: f for n, f in list(globals().items()) if n.startswith("fig")}
 if __name__ == "__main__":
     which = sys.argv[1:] or list(ALL)
