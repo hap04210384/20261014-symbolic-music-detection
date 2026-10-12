@@ -71,9 +71,62 @@ REFERENCES = [
  "candidate generation,\u201d in Proc. ACM SIGMOD, 2000.",
  "N. Carlini et al., \u201cExtracting training data from large language "
  "models,\u201d in Proc. USENIX Security, 2021.",
- "G. H. Wakefield, \u201cMathematical representation of joint time-chroma "
- "distributions,\u201d in Proc. ISMIR, 2006. [TODO: verify relevance, "
- "replace with chroma feature citation]",
+ "M. M\u00fcller and S. Ewert, \u201cChroma Toolbox: MATLAB "
+ "implementations for extracting variants of chroma-based audio "
+ "features,\u201d in Proc. ISMIR, 2011.",
+ "A. Ghias, J. Logan, D. Chamberlin, and B. C. Smith, \u201cQuery by "
+ "humming: Musical information retrieval in an audio database,\u201d in "
+ "Proc. ACM Multimedia, 1995.",
+ "J. Salamon, J. Serra, and E. G\u00f3mez, \u201cTonal representations "
+ "for music retrieval: From version identification to query-by-humming,"
+ "\u201d Int. Journal of Multimedia Information Retrieval, vol. 2, no. 1, "
+ "pp. 35\u201348, 2013.",
+ "Z. Yu, X. Xu, X. Chen, and D. Yang, \u201cLearning a representation "
+ "for cover song identification using convolutional neural network,"
+ "\u201d in Proc. ICASSP, 2020.",
+ "X. Du, Z. Yu, B. Zhu, X. Chen, and Z. Ma, \u201cByteCover: Cover song "
+ "identification via multi-loss training,\u201d in Proc. ICASSP, 2021.",
+ "F. Liu, D. Tuo, Y. Xu, and X. Han, \u201cCoverHunter: Cover song "
+ "identification with refined attention and alignments,\u201d in Proc. "
+ "IEEE ICASSP, 2023.",
+ "C. Dittmar, K. F. Hildebrand, D. G\u00e4rtner, M. Gr\u00e4ber, and "
+ "C. Landmeyer, \u201cAudio forensics meets music information "
+ "retrieval\u2014A toolbox for inspection of music plagiarism claims,"
+ "\u201d in Proc. AES Int. Conf. Semantic Audio, 2012.",
+ "T. He et al., \u201cMusic plagiarism detection via bipartite graph "
+ "matching,\u201d arXiv preprint, 2021.",
+ "S. Park, H. Kim, J. Jung, J. Park, J. Kim, and J. Nam, \u201c"
+ "Quantitative analysis of melodic similarity in music copyright "
+ "infringement cases,\u201d in Proc. ISMIR, 2024.",
+ "K. J. M. Lee, J. Ens, S. Adkins, P. Sarmento, et al., \u201cThe "
+ "GigaMIDI dataset with features for expressive music performance "
+ "detection,\u201d Transactions of the Int. Society for Music Information "
+ "Retrieval, 2025.",
+ "C.-Z. A. Huang et al., \u201cMusic Transformer: Generating music with "
+ "long-term structure,\u201d in Proc. ICLR, 2019.",
+ "R. Shokri, M. Stronati, C. Song, and V. Shmatikov, \u201cMembership "
+ "inference attacks against machine learning models,\u201d in Proc. IEEE "
+ "Symp. Security and Privacy, 2017.",
+ "N. Carlini, J. Hayes, M. Nasr, M. Jagielski, et al., \u201cExtracting "
+ "training data from diffusion models,\u201d in Proc. USENIX Security, "
+ "2023.",
+ "K. Lee, D. Ippolito, A. Nystrom, C. Zhang, et al., \u201cDeduplicating "
+ "training data makes language models better,\u201d in Proc. ACL, 2022.",
+ "N. Kandpal, E. Wallace, and C. Raffel, \u201cDeduplicating training "
+ "data mitigates privacy risks in language models,\u201d in Proc. ICML, "
+ "2022.",
+ "G. van den Burg and C. Williams, \u201cOn memorization in "
+ "probabilistic deep generative models,\u201d in NeurIPS 2021 Workshop "
+ "Deep Generative Models, 2021.",
+ "Y.-C. Liu, J. Yu, K. Cao, S. I. A. Meerza, et al., \u201cAuditing "
+ "training data in generative music models via black-box membership "
+ "inference,\u201d in Proc. IEEE Symp. Security and Privacy, 2026.",
+ "J. Barnett, H. F. Garcia, and B. Pardo, \u201cExploring musical "
+ "roots: Applying audio embeddings to empower influence attribution "
+ "for a generative music model,\u201d arXiv preprint arXiv:2401.14542, "
+ "2024.",
+ "S. Stober and T. W. Dornis, \u201cGenerative AI training and copyright "
+ "law,\u201d arXiv preprint arXiv:2502.15858, 2025.",
 ]
 
 # ---------------------------------------------------------------- numbers
@@ -578,10 +631,14 @@ def build() -> None:
          "algorithmic elegance, but exact enumeration explodes "
          "combinatorially at the support levels copying detection "
          "requires (we quantify this in Section V-A), and pattern sets "
-         "are not ranked candidates. Embedding and learned matching "
-         "[6], [7] scale gracefully but inherit model opacity and, "
-         "critically, offer no provable recall: a missed copy is "
-         "indistinguishable from absence.")
+         "are not ranked candidates. Cover-song identification has moved "
+         "to learned audio embeddings [15]\u2013[17], while plagiarism "
+         "detection specifically has been addressed with chroma-based "
+         "forensics [18], bipartite graph matching [19], and melodic-"
+         "similarity analysis of real copyright cases [20]; these audio- "
+         "and embedding-centric methods, like query-by-humming lineage "
+         "[13], [14], do not provide a symbolic, per-query recall "
+         "guarantee of the kind a publisher can contract against.")
     para(doc,
          "This paper's thesis is architectural: the three requirements "
          "decompose across two layers with different contracts. The "
@@ -624,8 +681,9 @@ def build() -> None:
          "[1], and geometric repeated-pattern discovery by Meredith et "
          "al. [2]. Surveying the field, Casey et al. [3] and Typke et "
          "al. [5] separate audio-descriptor approaches from symbolic "
-         "approaches; M\u00fcller [4] systematizes chroma and alignment "
-         "techniques. Our screen layer inherits the item-set view of "
+         "approaches; M\u00fcller [4], [6] systematize chroma and "
+         "alignment techniques. Our screen layer inherits the item-set "
+         "view of "
          "FIM [9], [10] but replaces corpus-side enumeration with "
          "query-side containment verification, trading pattern "
          "completeness for a provable per-query recall contract.")
@@ -633,9 +691,18 @@ def build() -> None:
     para(doc,
          "Carlini et al. [11] demonstrated that large language models "
          "regurgitate training sequences and that extraction is "
-         "detectable with membership tests. Analogous risks attach to "
-         "symbolic music generators trained on scraped MIDI, and "
-         "publishers need batch screening tools rather than per-sample "
+         "detectable with membership tests [23]; the same extraction "
+         "was then shown for diffusion models [24]. Deduplication "
+         "reduces both verbatim regurgitation and privacy leakage "
+         "[25], [26], and memorization is measurable even in "
+         "probabilistic deep generative models [27]. For music "
+         "specifically, symbolic generators such as Music Transformer "
+         "[22] are trained on scraped MIDI, membership-inference "
+         "auditing of generative music models has only recently been "
+         "demonstrated [28], influence-level attribution has been "
+         "explored with audio embeddings [29], and the legal status of "
+         "such training data remains contested [30]. Publishers "
+         "consequently need batch screening tools rather than per-sample "
          "membership oracles. Our controlled experiments (Section VI-A) "
          "emulate the memorization spectrum without training neural "
          "models, using n-gram order and a copy operator\u2014a "
@@ -714,9 +781,13 @@ def build() -> None:
     # --- IV. setup ------------------------------------------------------------
     h1(doc, "IV. Experimental Setup")
     para(doc,
-         f"Corpus. Lakh MIDI dataset (mirrored parquet export), up to "
+         f"Corpus. The Lakh MIDI dataset [7] (mirrored parquet export), "
+         f"up to "
          f"{N['e4_max']:,} pieces encoded as item sets; the adversarial "
-         "suite uses the first 3,000 pieces of shard 0. "
+         "suite uses the first 3,000 pieces of shard 0. The GigaMIDI "
+         "corpus [21] indicates that symbolic collections at the "
+         "million-piece scale are now routine, which is the operating "
+         "regime the screen layer is built for. "
          "Planted copies. Spans of 2/4/8/16 seconds are extracted from "
          "donor pieces and subjected to six transformation families: "
          "verbatim, transposition (\u00b11\u20136 semitones), tempo "
