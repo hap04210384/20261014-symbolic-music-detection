@@ -146,7 +146,7 @@ def main() -> int:
                     t0 = time.time()
                     r = index.detect_tolerant(
                         q_items, min_evidence=min_ev,
-                        k_pitch=args.k_pitch, k_bin=args.k_bin, cfg=cfg)
+                        k_pitch=args.k_pitch, k_bin=args.k_bin, k_vel=1, cfg=cfg)
                     wall = time.time() - t0
                     hit = any(h.piece == donor for h in r.hits)
                     rec = {

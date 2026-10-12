@@ -73,6 +73,7 @@ class DetectionResult:
     items_total: int
     wall_secs: float
     per_item_secs: list[float] = field(default_factory=list)
+    scores_of_interest: dict[int, int] = field(default_factory=dict)
 
 
 class CorpusIndex:
@@ -117,14 +118,24 @@ class CorpusIndex:
 
     # -- detection -------------------------------------------------------
     def detect(self, query: set[int], min_evidence: int = 8,
-               max_items: int | None = None) -> DetectionResult:
+               max_items: int | None = None,
+               order: str = "rare") -> DetectionResult:
         """Rare-first anytime detection. max_items = process only the
-        max_items rarest query items (anytime budget in items)."""
+        max_items rarest query items (anytime budget in items).
+        order: 'rare' (ascending corpus freq), 'hot' (descending), 'random'."""
         import time
         t0 = time.time()
         # rarest-first order
         present = [x for x in query if x in self.postings]
-        present.sort(key=lambda x: (len(self.postings[x]), x))
+        if order == "rare":
+            present.sort(key=lambda x: (len(self.postings[x]), x))
+        elif order == "hot":
+            present.sort(key=lambda x: (-len(self.postings[x]), x))
+        elif order == "random":
+            import random as _r
+            _r.Random(0).shuffle(present)
+        else:
+            raise ValueError(order)
         if max_items is not None:
             present = present[:max_items]
 
@@ -153,15 +164,21 @@ class CorpusIndex:
     # k-tolerant detection (SP3): per-position bounded deviation
     # ------------------------------------------------------------------
     def detect_tolerant(self, query: set[int], min_evidence: int = 8,
-                        k_pitch: int = 2, k_bin: int = 1,
+                        k_pitch: int = 2, k_bin: int = 1, k_vel: int = 1,
                         cfg: EncodingConfig = DEFAULT_CFG,
-                        max_positions: int | None = None) -> DetectionResult:
+                        max_positions: int | None = None,
+                        order: str = "rare",
+                        pieces_of_interest: set[int] | None = None) -> DetectionResult:
         """Per-position counting: a corpus piece scores +1 for each query
         position for which it contains ANY variant of that position's item,
-        where variants vary pitch by <=k_pitch semitones and dur/ioi by
-        <=k_bin bins.  Recall guarantee: a copy whose per-position deviation
-        stays within (k_pitch, k_bin) scores the full span length, exactly
-        like verbatim.  Anytime bound identical to detect()."""
+        where variants vary pitch by <=k_pitch semitones, dur/ioi by <=k_bin
+        bins, and velocity by <=k_vel bins.  Velocity is tolerated because
+        it is the least stable feature under transcription (2026-10-12 E2:
+        without it the bound is mathematically unsound).
+        Recall guarantee: a copy whose per-position deviation stays within
+        (k_pitch, k_bin, k_vel) scores the full span length, exactly like
+        verbatim.  Anytime bound identical to detect().
+        order: 'rare' (ascending min-variant support), 'hot', 'random'."""
         import time
         t0 = time.time()
         # positions = query items, rarest-first (by rarest variant support)
@@ -171,17 +188,32 @@ class CorpusIndex:
             for dp in range(-k_pitch, k_pitch + 1):
                 for dd in range(-k_bin, k_bin + 1):
                     for dg in range(-k_bin, k_bin + 1):
-                        pp, dd2, gg2 = p + dp, d + dd, g + dg
-                        if pp < 0 or not (0 <= dd2 < cfg.dur_bins) \
-                                or not (0 <= gg2 < cfg.ioi_bins):
-                            continue
-                        code = item_encode(pp, dd2, gg2, v, cfg)
-                        n = len(self.postings.get(code, ()))
-                        best = n if best is None else min(best, n)
+                        for dv in range(-k_vel, k_vel + 1):
+                            pp = p + dp
+                            vv = v + dv
+                            dd2, gg2 = d + dd, g + dg
+                            if pp < 0 or vv < 0 or vv >= cfg.vel_bins \
+                                    or not (0 <= dd2 < cfg.dur_bins) \
+                                    or not (0 <= gg2 < cfg.ioi_bins):
+                                continue
+                            code = item_encode(pp, dd2, gg2, vv, cfg)
+                            n = len(self.postings.get(code, ()))
+                            best = n if best is None else min(best, n)
             return best if best is not None else 0
 
-        present = [x for x in query if x in self.postings]
-        present.sort(key=lambda x: (rarest_support(x), x))
+        # positions = ALL query items; a query item absent from the corpus can
+        # still be matched by its variants (2026-10-12 E2: filtering here
+        # silently dropped ~10% of positions and broke the bound)
+        present = list(query)
+        if order == "rare":
+            present.sort(key=lambda x: (rarest_support(x), x))
+        elif order == "hot":
+            present.sort(key=lambda x: (-rarest_support(x), x))
+        elif order == "random":
+            import random as _r
+            _r.Random(0).shuffle(present)
+        else:
+            raise ValueError(order)
         if max_positions is not None:
             present = present[:max_positions]
 
@@ -195,14 +227,18 @@ class CorpusIndex:
             for dp in range(-k_pitch, k_pitch + 1):
                 for dd in range(-k_bin, k_bin + 1):
                     for dg in range(-k_bin, k_bin + 1):
-                        pp, dd2, gg2 = p + dp, d + dd, g + dg
-                        if pp < 0 or not (0 <= dd2 < cfg.dur_bins) \
-                                or not (0 <= gg2 < cfg.ioi_bins):
-                            continue
-                        code = item_encode(pp, dd2, gg2, v, cfg)
-                        arr = self.postings.get(code)
-                        if arr is not None:
-                            lists.append(arr)
+                        for dv in range(-k_vel, k_vel + 1):
+                            pp = p + dp
+                            vv = v + dv
+                            dd2, gg2 = d + dd, g + dg
+                            if pp < 0 or vv < 0 or vv >= cfg.vel_bins \
+                                    or not (0 <= dd2 < cfg.dur_bins) \
+                                    or not (0 <= gg2 < cfg.ioi_bins):
+                                continue
+                            code = item_encode(pp, dd2, gg2, vv, cfg)
+                            arr = self.postings.get(code)
+                            if arr is not None:
+                                lists.append(arr)
             if lists:
                 union = np.unique(np.concatenate(lists))
                 np.add.at(cnt, union, 1)
@@ -220,9 +256,13 @@ class CorpusIndex:
         hits.sort(key=lambda h: -h.score)
         u = len(query) - processed
         remaining = int(np.count_nonzero(cnt + u >= min_evidence)) - len(hits)
-        return DetectionResult(hits=hits,
-                               n_candidates_remaining=max(0, remaining),
-                               items_processed=processed,
-                               items_total=len(query),
-                               wall_secs=time.time() - t0,
-                               per_item_secs=per_item)
+        result = DetectionResult(hits=hits,
+                                 n_candidates_remaining=max(0, remaining),
+                                 items_processed=processed,
+                                 items_total=len(query),
+                                 wall_secs=time.time() - t0,
+                                 per_item_secs=per_item)
+        if pieces_of_interest:
+            result.scores_of_interest = {
+                int(i): int(cnt[i]) for i in pieces_of_interest}
+        return result
