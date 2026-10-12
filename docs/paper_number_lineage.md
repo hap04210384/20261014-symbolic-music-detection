@@ -1,13 +1,13 @@
 # 论文数字溯源表（paper number lineage）
 
 规则：终稿每个图表数字必须能指到 {脚本, 结果文件, commit, 语料状态}。
-本表对应语料状态：**Lakh `roszcz/lakh-lmd-full` 分片 0–28（29/55），
-已编码 69,723 曲**；困难负例/确认/级联/记忆化/判例实验用分片 0 前 3000 曲
-（与 E1/E5 同源，固定 seed）。日期均为 2026-10-12。
+本表对应语料状态：**Lakh `roszcz/lakh-lmd-full` 55/55 分片全部下载并编码，
+共 174,300 曲**（2026-10-12 晚完成）；困难负例/确认/级联/记忆化/判例实验
+用分片 0 前 3000 曲（与 E1/E5 同源，固定 seed）。日期均为 2026-10-12。
 
 | 论文位置 | 数字 | 脚本 → 结果 | commit |
 |---|---|---|---|
-| 图2 规模曲线 | 69,723 曲建索引 9.7s；查询 p50 15.2ms；planted 召回 47/47；5 万曲复测 build 4.1–6.8s | `tools/e4_scaling.py` → `runs/e4/scaling.jsonl` | `053aff9`, 本轮未提交（runs 不入库） |
+| 图2 规模曲线 | **174,300 曲（全语料）建索引 24.75s、内存 1053MB；查询 p50 41.9ms / p95 123.5ms；planted 召回 47/47**；100,000 曲：16.71s / 615MB / 23.1ms / 44/44；Jaccard 基线在 10,000 曲 p50 238ms（≈20× 慢于本系统 12ms），之上不可行 | `tools/e4_scaling.py` → `runs/e4/scaling.jsonl` | `cd1cd5c`（新增行在 `dac551b` 模板轮之后写入） |
 | 主表 E1 | 337 格召回 99.1%（334/337；失败格全在保证边界外） | `tools/e1_matrix.py` → `runs/e1/matrix.jsonl` | `ea05d04` |
 | 图4 E2 | 理论下界 337 格 0 违例；保证内命中 100% | `tools/e2_bounds.py` → `runs/e2/bounds.jsonl` | `ea05d04` |
 | 图3 E3 | 50% 预算时候选数 rare/random/hot = 7.9/16.4/128.6（16× 洁净）；60/60 供体 100% 预算找回；界恒有效 | `tools/e3_anytime.py` → `runs/e3/anytime.jsonl` | `5edce32` |
