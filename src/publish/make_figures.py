@@ -53,37 +53,148 @@ def save(fig, name: str) -> None:
 
 # ---------------------------------------------------------------- fig 1
 def fig1_architecture() -> None:
-    fig, ax = plt.subplots(figsize=(6.8, 2.1))
+    """Full system framework: offline indexing band, online screening band,
+    guarantees band.  Information-dense first figure."""
+    fig, ax = plt.subplots(figsize=(9.6, 5.9))
+    fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
     ax.axis("off")
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 62)
 
-    def box(x, y, w, h, text, fc="#eef3fb"):
-        ax.add_patch(plt.Rectangle((x, y), w, h, fc=fc, ec="#333",
-                                   lw=0.8, zorder=2))
-        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
-                fontsize=8, zorder=3)
+    C_PROC, E_PROC = "#e8eef7", "#4a6fa5"   # processing boxes
+    C_LAY, E_LAY = "#fdeedd", "#c96f2a"     # L1/L2/L3 layer boxes
+    C_OUT, E_OUT = "#e5f3e5", "#3d8b3d"     # output / accept
+    C_GAR, E_GAR = "#f2ecf9", "#7a5aa8"     # guarantee boxes
+    C_BAND, E_BAND = "#f7f7f7", "#cccccc"
+    INK = "#333333"
 
-    def arrow(x0, x1, y=0.62, text=""):
-        ax.annotate("", xy=(x1, y), xytext=(x0, y),
-                    arrowprops=dict(arrowstyle="-|>", lw=1.1, color="#333"))
-        if text:
-            ax.text((x0 + x1) / 2, y + 0.075, text, ha="center",
-                    fontsize=7, style="italic")
+    def band(x, y, w, h, label):
+        ax.add_patch(plt.matplotlib.patches.FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0,rounding_size=0.8",
+            fc=C_BAND, ec=E_BAND, lw=0.8, zorder=1))
+        ax.text(x + 2.0, y + h / 2, label, rotation=90, ha="center",
+                va="center", fontsize=7, color="#666666", weight="bold",
+                zorder=2)
 
-    box(0.00, 0.35, 1.15, 0.55, "symbolic corpus\n(item-set index)")
-    box(1.45, 0.35, 1.55, 0.55, "L1 tolerant screen\nrare-first, anytime\nprovable recall bound")
-    box(3.35, 0.35, 1.35, 0.55, "L2 verbatim\nre-rank top-C")
-    box(4.95, 0.35, 1.75, 0.55, "L3 structural confirm\nanchored ordered chain\nstrict tolerance, rho")
-    box(6.95, 0.35, 1.05, 0.55, "ranked\ncandidates\n+ evidence")
-    arrow(1.15, 1.45)
-    arrow(3.00, 3.35)
-    arrow(4.70, 4.95)
-    arrow(6.70, 6.95)
-    ax.text(0.575, 0.14, "guarantee: no true copy missed (L1)",
-            ha="center", fontsize=7, style="italic")
-    ax.text(5.825, 0.14, "decision-grade precision (L3)",
-            ha="center", fontsize=7, style="italic")
-    ax.set_xlim(-0.05, 8.1)
-    ax.set_ylim(0, 1.05)
+    def stage(x, y, w, h, header, body, fc, ec, dashed=False, hfs=7):
+        ax.add_patch(plt.matplotlib.patches.FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0,rounding_size=0.5",
+            fc=fc, ec=ec, lw=1.0, ls="--" if dashed else "-", zorder=3))
+        ax.text(x + w / 2, y + h - 1.8, header, ha="center", va="center",
+                fontsize=hfs, weight="bold", color=INK, zorder=4)
+        ax.text(x + w / 2, y + (h - 3.2) / 2 - 0.3, body, ha="center",
+                va="center", fontsize=6.3, color=INK, zorder=4,
+                linespacing=1.4)
+
+    def arrow(p0, p1, dashed=False, lw=1.1):
+        ax.annotate("", xy=p1, xytext=p0, zorder=5,
+                    arrowprops=dict(arrowstyle="-|>", lw=lw, color=INK,
+                                    ls="--" if dashed else "-"))
+
+    def elbow(pts, dashed=False):
+        for a, b in zip(pts[:-2], pts[1:-1]):
+            ax.plot([a[0], b[0]], [a[1], b[1]], color=INK, lw=1.0,
+                    ls="--" if dashed else "-", zorder=5,
+                    solid_capstyle="round")
+        arrow(pts[-2], pts[-1], dashed=dashed)
+
+    # ---- band A: offline index construction --------------------------
+    band(2, 44, 96, 17, "OFFLINE · INDEX CONSTRUCTION")
+    ya, ha = 47.5, 9.0
+    stage(8.0, ya, 13.5, ha, "CORPUS",
+          "symbolic music\n69,723 MIDI pieces", C_PROC, E_PROC)
+    stage(24.5, ya, 16.5, ha, "EVENT ENCODING",
+          "pitch class · IOI bin\n125 ms grid · velocity", C_PROC, E_PROC)
+    stage(44.5, ya, 14.0, ha, "DENSE ID REMAP",
+          "gapless item IDs\ncompression (§III-B)", C_PROC, E_PROC)
+    stage(61.5, ya, 21.0, ha, "L1 ITEM-SET INDEX",
+          "FP-growth · rare-first order\nbuild 9.7 s · query p50 15.2 ms",
+          C_PROC, E_PROC)
+    for x0, x1 in [(21.5, 24.5), (41.0, 44.5), (58.5, 61.5)]:
+        arrow((x0, ya + ha / 2), (x1, ya + ha / 2))
+
+    # ---- band B: online screening ------------------------------------
+    band(2, 12, 96, 28, "ONLINE · COPY SCREENING")
+    yb, hb = 17.5, 13.0
+    stage(7.5, yb, 10.0, hb, "QUERY",
+          "new MIDI\npiece", C_PROC, E_PROC)
+    stage(19.5, yb, 11.5, hb, "ENCODER",
+          "shared event\nencoding", C_PROC, E_PROC, dashed=True)
+    stage(33.5, yb, 16.0, hb, "L1 · TOLERANT SCREEN",
+          "rare-first anytime\ntwo-sided rare itemset\nrecall lower bound",
+          C_LAY, E_LAY)
+    stage(51.5, yb, 13.0, hb, "L2 · VERBATIM RE-RANK",
+          "tolerant + verbatim\ntop-C union feed", C_LAY, E_LAY, hfs=6.3)
+    stage(66.5, 15.5, 15.0, 15.0, "L3 · STRUCTURAL CONFIRM",
+          "strict-anchor offset vote\ntransposition estimate\n"
+          "anchored LCS · tolerance ρ", C_LAY, E_LAY, hfs=6.3)
+    stage(87.5, yb, 10.0, hb, "REPORT",
+          "verdict + evidence:\nnote alignment\n· offset map", C_OUT, E_OUT)
+
+    ym = 24.0  # mid arrow line
+    for x0, x1 in [(17.5, 19.5), (31.0, 33.5), (49.5, 51.5),
+                   (64.5, 66.5), (81.5, 82.6), (86.9, 87.5)]:
+        arrow((x0, ym), (x1, ym))
+    # candidate-pair count on L1 -> L2 arrow
+    ax.text(50.5, 26.2, "1.66 M pairs", ha="center", fontsize=6,
+            style="italic", color=INK, zorder=6,
+            bbox=dict(fc="white", ec="none", pad=0.15))
+    ax.text(58.0, 15.3, "top-C retention 96.6 % (C50)", ha="center",
+            fontsize=6, style="italic", color=INK, zorder=6)
+
+    # decision diamond
+    dc = (84.75, ym)
+    ax.add_patch(plt.Polygon([(dc[0], dc[1] + 2.2), (dc[0] + 2.25, dc[1]),
+                              (dc[0], dc[1] - 2.2), (dc[0] - 2.25, dc[1])],
+                             closed=True, fc="#fff2cc", ec="#b58900",
+                             lw=1.0, zorder=4))
+    ax.text(dc[0], dc[1], "ρ ≥ θ ?", ha="center", va="center",
+            fontsize=5.2, color=INK, zorder=5)
+    ax.text(86.6, 25.6, "yes", ha="center", fontsize=5.8, color=INK,
+            style="italic", zorder=6)
+    ax.text(dc[0] + 0.2, dc[1] - 3.1, "no", ha="center", fontsize=5.8,
+            color=INK, style="italic", zorder=6)
+    arrow((dc[0], dc[1] - 2.3), (dc[0], 14.0), dashed=True)
+    ax.text(dc[0], 13.3, "rejected\n(FP-controlled)", ha="center",
+            va="top", fontsize=5.8, color="#777777", zorder=6,
+            linespacing=1.2)
+
+    # anytime budget knob
+    knob = (41.0, 35.5)
+    ax.add_patch(plt.Circle(knob, 2.6, fc="white", ec=INK, lw=1.0,
+                            zorder=4))
+    ax.text(knob[0], knob[1], "B", ha="center", va="center", fontsize=8,
+            weight="bold", color=INK, zorder=5)
+    ax.text(knob[0] + 3.6, knob[1] + 0.2, "anytime budget", ha="left",
+            va="center", fontsize=6, style="italic", color=INK, zorder=5)
+    arrow((knob[0] + 1.2, knob[1] - 2.4), (knob[0] + 0.4, 30.9))
+
+    # cross-band links
+    elbow([(72.0, 47.5), (72.0, 41.0), (41.0, 41.0), (41.0, 30.9)])
+    elbow([(32.75, 47.5), (32.75, 42.0), (25.25, 42.0), (25.25, 30.9)],
+          dashed=True)
+    ax.text(29.2, 43.0, "shared encoding", ha="center", fontsize=6,
+            style="italic", color="#555555", zorder=6)
+
+    # ---- band C: guarantees -------------------------------------------
+    band(2, 1.5, 96, 9.0, "GUARANTEES")
+    yg, hg = 3.0, 6.0
+    stage(7.5, yg, 28.0, hg, "THM 1 · RECALL LOWER BOUND",
+          "L1 never drops a true copy —\n337-cell audit: 0 violations",
+          C_GAR, E_GAR)
+    stage(38.5, yg, 28.0, hg, "ANYTIME EFFICIENCY",
+          "rare-first converges fastest —\n16× cleaner candidates (E3)",
+          C_GAR, E_GAR)
+    stage(69.5, yg, 28.0, hg, "DECISION-GRADE PRECISION",
+          "L3 structural confirm —\nFP 2.1 %, R 83.9 % @ ρ = 0.5 (E1.4)",
+          C_GAR, E_GAR)
+    elbow([(37.0, 17.5), (37.0, 13.0), (21.5, 13.0), (21.5, 9.4)],
+          dashed=True)
+    elbow([(46.0, 17.5), (46.0, 11.0), (52.5, 11.0), (52.5, 9.4)],
+          dashed=True)
+    elbow([(74.0, 15.5), (74.0, 11.0), (83.5, 11.0), (83.5, 9.4)],
+          dashed=True)
+
     save(fig, "fig1_architecture")
 
 
