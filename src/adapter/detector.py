@@ -32,7 +32,30 @@ from pathlib import Path
 
 import numpy as np
 
-__all__ = ["CorpusIndex", "DetectionResult", "Hit"]
+from .midi_encode import EncodingConfig
+
+__all__ = ["CorpusIndex", "DetectionResult", "Hit", "item_decode", "item_encode"]
+
+
+DEFAULT_CFG = EncodingConfig(use_channel=False)
+
+
+def item_decode(code: int, cfg: EncodingConfig = DEFAULT_CFG):
+    """Inverse of midi_encode.events_to_items (use_channel=False)."""
+    x = code - 1
+    v = x % cfg.vel_bins
+    x //= cfg.vel_bins
+    g = x % cfg.ioi_bins
+    x //= cfg.ioi_bins
+    d = x % cfg.dur_bins
+    pitch = x // cfg.dur_bins
+    return pitch, d, g, v
+
+
+def item_encode(pitch: int, d: int, g: int, v: int,
+                cfg: EncodingConfig = DEFAULT_CFG) -> int:
+    return ((((pitch * cfg.dur_bins + d) * cfg.ioi_bins + g)
+             * cfg.vel_bins + v)) + 1
 
 
 @dataclass
@@ -118,6 +141,84 @@ class CorpusIndex:
                 for i in np.nonzero(cnt >= min_evidence)[0]]
         hits.sort(key=lambda h: -h.score)
         u = len(query) - processed  # upper bound of unprocessed query items
+        remaining = int(np.count_nonzero(cnt + u >= min_evidence)) - len(hits)
+        return DetectionResult(hits=hits,
+                               n_candidates_remaining=max(0, remaining),
+                               items_processed=processed,
+                               items_total=len(query),
+                               wall_secs=time.time() - t0,
+                               per_item_secs=per_item)
+
+    # ------------------------------------------------------------------
+    # k-tolerant detection (SP3): per-position bounded deviation
+    # ------------------------------------------------------------------
+    def detect_tolerant(self, query: set[int], min_evidence: int = 8,
+                        k_pitch: int = 2, k_bin: int = 1,
+                        cfg: EncodingConfig = DEFAULT_CFG,
+                        max_positions: int | None = None) -> DetectionResult:
+        """Per-position counting: a corpus piece scores +1 for each query
+        position for which it contains ANY variant of that position's item,
+        where variants vary pitch by <=k_pitch semitones and dur/ioi by
+        <=k_bin bins.  Recall guarantee: a copy whose per-position deviation
+        stays within (k_pitch, k_bin) scores the full span length, exactly
+        like verbatim.  Anytime bound identical to detect()."""
+        import time
+        t0 = time.time()
+        # positions = query items, rarest-first (by rarest variant support)
+        def rarest_support(x: int) -> int:
+            p, d, g, v = item_decode(x, cfg)
+            best = None
+            for dp in range(-k_pitch, k_pitch + 1):
+                for dd in range(-k_bin, k_bin + 1):
+                    for dg in range(-k_bin, k_bin + 1):
+                        pp, dd2, gg2 = p + dp, d + dd, g + dg
+                        if pp < 0 or not (0 <= dd2 < cfg.dur_bins) \
+                                or not (0 <= gg2 < cfg.ioi_bins):
+                            continue
+                        code = item_encode(pp, dd2, gg2, v, cfg)
+                        n = len(self.postings.get(code, ()))
+                        best = n if best is None else min(best, n)
+            return best if best is not None else 0
+
+        present = [x for x in query if x in self.postings]
+        present.sort(key=lambda x: (rarest_support(x), x))
+        if max_positions is not None:
+            present = present[:max_positions]
+
+        cnt = np.zeros(self.n_pieces, dtype=np.int32)
+        processed = 0
+        per_item: list[float] = []
+        for x in present:
+            ta = time.time()
+            p, d, g, v = item_decode(x, cfg)
+            lists = []
+            for dp in range(-k_pitch, k_pitch + 1):
+                for dd in range(-k_bin, k_bin + 1):
+                    for dg in range(-k_bin, k_bin + 1):
+                        pp, dd2, gg2 = p + dp, d + dd, g + dg
+                        if pp < 0 or not (0 <= dd2 < cfg.dur_bins) \
+                                or not (0 <= gg2 < cfg.ioi_bins):
+                            continue
+                        code = item_encode(pp, dd2, gg2, v, cfg)
+                        arr = self.postings.get(code)
+                        if arr is not None:
+                            lists.append(arr)
+            if lists:
+                union = np.unique(np.concatenate(lists))
+                np.add.at(cnt, union, 1)
+            per_item.append(time.time() - ta)
+            processed += 1
+
+        hits = []
+        if self.txns is not None:
+            hits = [Hit(int(i), int(cnt[i]),
+                        sorted(query & self.txns[i]))
+                    for i in np.nonzero(cnt >= min_evidence)[0]]
+        else:
+            hits = [Hit(int(i), int(cnt[i]), [])
+                    for i in np.nonzero(cnt >= min_evidence)[0]]
+        hits.sort(key=lambda h: -h.score)
+        u = len(query) - processed
         remaining = int(np.count_nonzero(cnt + u >= min_evidence)) - len(hits)
         return DetectionResult(hits=hits,
                                n_candidates_remaining=max(0, remaining),
