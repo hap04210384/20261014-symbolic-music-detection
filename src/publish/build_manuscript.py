@@ -126,6 +126,52 @@ def nums():
     return n
 
 
+def e1_table_rows():
+    """Aggregate runs/e1/matrix.jsonl into Table I rows:
+    transformation group x strength, recall % per span length."""
+    rows = load("e1/matrix.jsonl")
+    lengths = [2, 4, 8, 16]
+    groups = [
+        ("Verbatim", "verbatim", [("identity", "None")]),
+        ("Transpose", "transpose",
+         [(f"\u00b1{s} st", str(s)) for s in (1, 2, 4, 6)]),
+        ("Tempo scaling", "tempo",
+         [("\u00d71.05", "1.05"), ("\u00d71.10", "1.1"), ("\u00d71.20", "1.2")]),
+        ("Split\u2013merge", "split_merge",
+         [("p = 0.10", "0.1"), ("p = 0.20", "0.2"), ("p = 0.30", "0.3")]),
+        ("Re-instrumentation", "reinstrument",
+         [("p_drop = 0.10", "0.1"), ("p_drop = 0.25", "0.25"),
+          ("p_drop = 0.40", "0.4")]),
+        ("Transcription noise", "transcribe",
+         [("q = 15 ms, miss 4 %", "[15, 0.04]"),
+          ("q = 30 ms, miss 8 %", "[30, 0.08]"),
+          ("q = 60 ms, miss 15 %", "[60, 0.15]")]),
+    ]
+    out = []
+    for gname, tkey, slist in groups:
+        for si, (slabel, skey) in enumerate(slist):
+            sub = [r for r in rows if r["transform"] == tkey
+                   and str(r["strength"]) == skey]
+
+            def rec(pred):
+                sel = [r for r in sub if pred(r)]
+                if not sel:
+                    return None
+                return sum(1 for r in sel if r["hit"]) / len(sel) * 100
+
+            cells = []
+            for L in lengths:
+                v = rec(lambda r, L=L: r["length_s"] == L)
+                cells.append(("—" if v is None else f"{v:.0f}",
+                              v is not None and v < 100))
+            vall = rec(lambda r: True)
+            cells.append(("—" if vall is None else f"{vall:.1f}",
+                          vall is not None and vall < 100))
+            out.append(([gname] if si == 0 else [""])
+                       + [slabel] + cells)
+    return out
+
+
 # ---------------------------------------------------------------- EMF part
 _EMF_XML = """<w:drawing \
 xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" \
@@ -246,6 +292,61 @@ def table(doc, header, rows, widths=None, size=9, title=None):
             r = cell.paragraphs[0].add_run(str(val))
             r.font.size = Pt(size)
             r.font.name = "Times New Roman"
+    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+    return t
+
+
+def _cell_edge(cell, edge, sz):
+    from docx.oxml import OxmlElement
+    tcPr = cell._tc.get_or_add_tcPr()
+    borders = tcPr.find(qn("w:tcBorders"))
+    if borders is None:
+        borders = OxmlElement("w:tcBorders")
+        tcPr.append(borders)
+    el = OxmlElement(f"w:{edge}")
+    el.set(qn("w:val"), "single")
+    el.set(qn("w:sz"), str(sz))
+    el.set(qn("w:color"), "000000")
+    borders.append(el)
+
+
+def three_line_table(doc, header, rows, size=8, title=None):
+    """Booktabs-style: heavy top rule, thin rule under header, heavy
+    bottom rule; no verticals."""
+    if title:
+        caption(doc, title)
+    t = doc.add_table(rows=1 + len(rows), cols=len(header))
+    t.alignment = 1
+    t.autofit = True
+    for j, htxt in enumerate(header):
+        cell = t.cell(0, j)
+        cell.text = ""
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j else \
+            WD_ALIGN_PARAGRAPH.LEFT
+        r = p.add_run(htxt)
+        r.font.bold = True
+        r.font.size = Pt(size)
+        r.font.name = "Times New Roman"
+        _cell_edge(cell, "top", 12)
+        _cell_edge(cell, "bottom", 6)
+    nrows = len(rows)
+    for i, row in enumerate(rows):
+        for j, val in enumerate(row):
+            cell = t.cell(i + 1, j)
+            cell.text = ""
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j else \
+                WD_ALIGN_PARAGRAPH.LEFT
+            bold = False
+            if isinstance(val, tuple):
+                val, bold = val
+            r = p.add_run(str(val))
+            r.font.bold = bold
+            r.font.size = Pt(size)
+            r.font.name = "Times New Roman"
+            if i == nrows - 1:
+                _cell_edge(cell, "bottom", 12)
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
     return t
 
@@ -529,6 +630,12 @@ def build() -> None:
          f"below the theoretical lower bound ({N['e2_viol']} "
          "violations), which is the empirical anchor of the recall "
          "contract.")
+    three_line_table(doc,
+        ["Transformation", "Strength", "2 s", "4 s", "8 s", "16 s", "All"],
+        e1_table_rows(), size=8,
+        title="TABLE I. Recall (%) of the L1 tolerant screen on 337 "
+              "planted-copy cells (five seeds per cell; k_pitch = 2, "
+              "k_bin = 1). Bold marks cells below 100 %.")
     add_emf(doc, "fig4_bounds", 8.0)
     caption(doc, "Fig. 4. Measured donor evidence versus theoretical "
                  "lower bound, 337 adversarial cells; zero violations.")
