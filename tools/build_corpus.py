@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import pickle
 import random
 import sys
 import time
@@ -34,25 +35,46 @@ from adapter.midi_encode import EncodingConfig, Event, events_to_items  # noqa: 
 from adapter.engines import sha256_file  # noqa: E402
 
 import duckdb  # noqa: E402
+import numpy as np  # noqa: E402
 
 
 def row_to_items(starts, ends, pitches, vels, cfg: EncodingConfig) -> set[int]:
-    """numpy arrays per piece -> item set. 1 tick = 1 ms, file_tpb = 1000."""
+    """numpy arrays per piece -> item set. 1 tick = 1 ms, file_tpb = 1000.
+
+    Vectorized; bit-identical to adapter.midi_encode.events_to_items for
+    (use_channel=False, file_tpb=1000) — verified by tools/test_encoding.py
+    equivalence gate."""
     if starts is None or len(starts) == 0:
         return set()
-    order = sorted(range(len(starts)), key=lambda i: (starts[i], pitches[i]))
-    events = []
-    for i in order:
-        dur_ms = int(round((float(ends[i]) - float(starts[i])) * 1000))
-        events.append(Event(
-            onset_tick=int(round(float(starts[i]) * 1000)),
-            pitch=int(pitches[i]),
-            duration_tick=max(1, dur_ms),
-            channel=0,
-            velocity=int(vels[i]),
-        ))
-    items, _ = events_to_items(events, 1000, cfg)
-    return items
+    s_raw = np.asarray(starts, dtype=np.float64)
+    # duration rounds the raw (end-start) delta — NOT round(end)-round(start);
+    # the two differ by ±1 ms at half-ms boundaries (2026-10-12 equivalence test)
+    dur = np.rint((np.asarray(ends, dtype=np.float64) - s_raw) * 1000).astype(np.int64)
+    s_ms = np.rint(s_raw * 1000).astype(np.int64)
+    p = np.asarray(pitches, dtype=np.int64)
+    v = np.asarray(vels, dtype=np.int64)
+    order = np.lexsort((p, s_ms))          # (onset_tick, pitch) ascending
+    s_ms = s_ms[order]
+    dur = np.maximum(dur[order], 1)
+    ioi = np.empty_like(s_ms)
+    ioi[:-1] = np.diff(s_ms)               # onset gaps of rounded ms (engine path)
+    ioi[-1] = 0
+    ioi = np.maximum(ioi, 0)
+    grid = max(1, 1000 // cfg.tpb)
+
+    def q(x):  # _bin semantics: round-half-up to grid, overflow -> last bin
+        return np.minimum((x + grid // 2) // grid, cfg.dur_bins - 1)
+
+    d = q(dur)
+    g = q(ioi)
+    if cfg.vel_bins < 128:
+        vv = np.minimum(v[order] >> (7 - (cfg.vel_bins - 1).bit_length()),
+                        cfg.vel_bins - 1)
+    else:
+        vv = v[order]
+    code = ((((p[order] * cfg.dur_bins + d) * cfg.ioi_bins + g)
+             * cfg.vel_bins + vv) * 1 + 0) + 1
+    return set(code.tolist())
 
 
 def main() -> int:
@@ -62,6 +84,10 @@ def main() -> int:
     ap.add_argument("--tiers", type=int, nargs="+", default=[10000, 100000, 0])
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--limit", type=int, default=0, help="debug: cap pieces")
+    ap.add_argument("--cache", default="data/processed/lmd/cache",
+                    help="per-shard encoded cache (resume across runs)")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="write tiers from whatever shards are cached now")
     ap.add_argument("--tpb", type=int, default=8)
     ap.add_argument("--dur-bins", type=int, default=16)
     ap.add_argument("--ioi-bins", type=int, default=16)
@@ -79,11 +105,22 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
 
     con = duckdb.connect()
+    cache = Path(args.cache)
+    cache.mkdir(parents=True, exist_ok=True)
     all_items: list[set[int]] = []
     all_src: list[str] = []
     t0 = time.time()
     CHUNK = 500
     for si, sh in enumerate(shards):
+        cp = cache / (sh.stem + ".pkl")
+        if cp.exists():
+            items_c, src_c = pickle.loads(cp.read_bytes())
+            all_items.extend(items_c)
+            all_src.extend(src_c)
+            print(f"[{time.time()-t0:6.1f}s] shard {si}: cached {len(items_c)} pieces",
+                  flush=True)
+            continue
+        items_c, src_c = [], []
         n_done = 0
         while True:
             df = con.execute(
@@ -96,17 +133,24 @@ def main() -> int:
                 break
             for _, row in df.iterrows():
                 src = row["source"]
-                all_items.append(row_to_items(row["s"], row["e"], row["p"],
-                                              row["v"], cfg))
-                all_src.append(src["filenames"][0] if isinstance(src, dict)
-                               else str(src))
+                items_c.append(row_to_items(row["s"], row["e"], row["p"],
+                                            row["v"], cfg))
+                src_c.append(src["filenames"][0] if isinstance(src, dict)
+                             else str(src))
             n_done += len(df)
-            if args.limit and len(all_items) >= args.limit:
+            if args.limit and (len(all_items) + len(items_c)) >= args.limit:
                 break
+        cp.write_bytes(pickle.dumps((items_c, src_c)))
+        all_items.extend(items_c)
+        all_src.extend(src_c)
+        print(f"[{time.time()-t0:6.1f}s] shard {si}: encoded {len(items_c)} pieces "
+              f"(cumulative {len(all_items)})", flush=True)
         if args.limit and len(all_items) >= args.limit:
             break
-        print(f"[{time.time()-t0:6.1f}s] shard {si}: cumulative {len(all_items)} pieces",
-              flush=True)
+    all_cached = all((cache / (sh.stem + ".pkl")).exists() for sh in shards)
+    if not all_cached and not args.allow_partial and not args.limit:
+        print("partial shards only; re-run with --allow-partial to assemble tiers")
+        return 2
     if args.limit:
         all_items = all_items[:args.limit]
         all_src = all_src[:args.limit]
@@ -131,6 +175,10 @@ def main() -> int:
             "encoding": cfg.param_hash(),
             "seed": args.seed,
             "n_pieces": size,
+            "shards_available": sum(1 for sh in shards
+                                    if (cache / (sh.stem + ".pkl")).exists()),
+            "shards_total": len(shards),
+            "partial": not all_cached,
             "sha256_fimi": sha256_file(fimi),
             "sha256_pieces": sha256_file(pieces),
         }
