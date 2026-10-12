@@ -743,7 +743,7 @@ def build() -> None:
          "sound bound on what remains open.")
     para(doc,
          "Our findings, all measured on the Lakh MIDI corpus "
-         f"(shard subset, up to {N['e4_max']:,} pieces), are: "
+         f"(full corpus, {N['e4_max']:,} pieces), are: "
          "(1) item-set containment alone is screening-grade only\u2014"
          "on style-similar hard negatives its fragment-level "
          "false-positive rate reaches 93%, and no threshold repairs "
@@ -968,8 +968,9 @@ def build() -> None:
          "the open set is maintained in a Fenwick structure over "
          "piece IDs, giving O(log N) updates and an exact |O_u| "
          "readout after every position. Measured end to end, the "
-         "index builds in 9.7 s and queries run at p50 = 15.2 ms "
-         "on 69,723 pieces (Table II).")
+         f"index builds in {N['e4_build']} s and queries run at "
+         f"p50 = {N['e4_p50']} ms on the full "
+         f"{N['e4_max']:,}-piece corpus (Table II).")
     h2(doc, "D. L2/L3: re-ranking and structural confirmation")
     para(doc,
          "The screen is deliberately permissive; verbatim counts "
@@ -1087,8 +1088,9 @@ def build() -> None:
          f"reaches {N['e4_build']} s at {N['e4_max']:,} pieces and query "
          f"latency {N['e4_p50']} ms (p50), with planted recall 100% at "
          "every size. The set-Jaccard scan, the strongest naive "
-         "baseline, is already 40\u00d7 slower than the screen at 10k "
-         "pieces and infeasible beyond it. Corpus-side FIM "
+         "baseline, is already 20\u00d7 slower than the screen at 10k "
+         "pieces (238 ms vs. 12 ms p50) and infeasible beyond it. "
+         "Corpus-side FIM "
          "enumeration\u2014our own prior engines\u2014was measured "
          "infeasible at the support levels copying detection requires "
          "(over 11 million frequent pairs at N=300 under the standard "
@@ -1103,7 +1105,7 @@ def build() -> None:
          "Planted recall", "Jaccard p50 (ms)"],
         e4_table_rows(), size=8, full=True,
         title="TABLE II. Index scaling and baseline feasibility; "
-              "Jaccard scan infeasible beyond 50,707 pieces.")
+              "Jaccard scan infeasible beyond 10,000 pieces.")
     h2(doc, "B. Recall matrix and the evidence bound")
     para(doc,
          f"Table III summarizes and Fig. 3 visualizes the 337-cell "
