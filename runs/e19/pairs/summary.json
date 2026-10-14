@@ -1,0 +1,95 @@
+{
+  "pairs_file": "runs/e63/pairs.jsonl",
+  "n_deduped_banded": 1559839,
+  "seed": 7,
+  "n_sampled": 200,
+  "n_confirmed": 47,
+  "per_stratum": {
+    "exact_band0": {
+      "pool": 19504,
+      "n": 25,
+      "confirmed": 0,
+      "precision": 0.0,
+      "lo": 0.0,
+      "hi": 0.13319225276039096
+    },
+    "exact_band1": {
+      "pool": 5947,
+      "n": 25,
+      "confirmed": 2,
+      "precision": 0.08,
+      "lo": 0.022220401084126262,
+      "hi": 0.24966109123460217
+    },
+    "exact_band2": {
+      "pool": 640,
+      "n": 25,
+      "confirmed": 11,
+      "precision": 0.44,
+      "lo": 0.26665638767770883,
+      "hi": 0.629326682653538
+    },
+    "exact_band3": {
+      "pool": 42,
+      "n": 25,
+      "confirmed": 24,
+      "precision": 0.96,
+      "lo": 0.8045593608838223,
+      "hi": 0.9929037665766179
+    },
+    "sketch_band0": {
+      "pool": 969044,
+      "n": 25,
+      "confirmed": 0,
+      "precision": 0.0,
+      "lo": 0.0,
+      "hi": 0.13319225276039096
+    },
+    "sketch_band1": {
+      "pool": 509168,
+      "n": 25,
+      "confirmed": 0,
+      "precision": 0.0,
+      "lo": 0.0,
+      "hi": 0.13319225276039096
+    },
+    "sketch_band2": {
+      "pool": 53866,
+      "n": 25,
+      "confirmed": 3,
+      "precision": 0.12,
+      "lo": 0.04166817117905039,
+      "hi": 0.2995579409188468
+    },
+    "sketch_band3": {
+      "pool": 1628,
+      "n": 25,
+      "confirmed": 7,
+      "precision": 0.28,
+      "lo": 0.1428385377368367,
+      "hi": 0.47576605347773543
+    }
+  },
+  "per_kind": {
+    "exact": {
+      "n": 100,
+      "confirmed": 37,
+      "precision": 0.37,
+      "lo": 0.2818236047080924,
+      "hi": 0.4677947049718467
+    },
+    "sketch": {
+      "n": 100,
+      "confirmed": 10,
+      "precision": 0.1,
+      "lo": 0.0552291368050726,
+      "hi": 0.17436566221012445
+    }
+  },
+  "overall_weighted": {
+    "precision": 0.004947587539483241,
+    "lo": 0.0018037984398931244,
+    "hi": 0.13996566873923827,
+    "pool": 1559839
+  }
+}

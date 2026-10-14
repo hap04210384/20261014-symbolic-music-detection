@@ -1,0 +1,39 @@
+{
+  "pairs_file": "runs/e18/pairs.jsonl",
+  "seed": 7,
+  "stride": 8,
+  "pools": {
+    "exact_band2": 269109,
+    "exact_band3": 14926,
+    "sketch_band3": 525756
+  },
+  "per_stratum": {
+    "exact_band2": {
+      "n": 40,
+      "confirmed": 19,
+      "precision": 0.475,
+      "lo": 0.329354700094151,
+      "hi": 0.6250263800287721
+    },
+    "exact_band3": {
+      "n": 40,
+      "confirmed": 36,
+      "precision": 0.9,
+      "lo": 0.7694822464406407,
+      "hi": 0.9604204715925885
+    },
+    "sketch_band3": {
+      "n": 40,
+      "confirmed": 16,
+      "precision": 0.4,
+      "lo": 0.2634832559197014,
+      "hi": 0.5540410645719913
+    }
+  },
+  "n_sampled": 120,
+  "estimated_confirmed_corpus": {
+    "exact_band2": 1022614,
+    "exact_band3": 107467,
+    "sketch_band3": 1682419
+  }
+}
