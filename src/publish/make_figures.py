@@ -387,6 +387,68 @@ def fig7_case() -> None:
     save(fig, "fig7_case")
 
 
+# ---------------------------------------------------------------- fig 8
+def fig8_census() -> None:
+    """Full-corpus census (e18) + stratified precision audit (e19f)."""
+    STRIDE = 8
+    rows = load("e18/queries.jsonl")
+    bands = [(0.35, 0.50), (0.50, 0.70), (0.70, 0.90), (0.90, 1.01)]
+    hist = {"exact": [0] * 4, "sketch": [0] * 4}
+    ms = {"exact": [], "sketch": []}
+    for r in rows:
+        a = hist[r["kind"]]
+        for i in range(4):
+            a[i] += r["hist"][i]
+        ms[r["kind"]].append(r["ms"])
+    p50 = {k: float(np.percentile(v, 50)) for k, v in ms.items()}
+
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(6.8, 2.7))
+    x = np.arange(4)
+    w = 0.38
+    for i, (kind, c, lab) in enumerate(
+            [("exact", "#1f5fb4", "exact channel"),
+             ("sketch", "#c0392b", "interval-sketch channel")]):
+        y = [h * STRIDE for h in hist[kind]]
+        ax.bar(x + (i - 0.5) * w, y, w, color=c, label=lab)
+    ax.set_yscale("log")
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"[{lo:.2f},{hi:.2f})" for lo, hi in bands],
+                       fontsize=6.5)
+    ax.set_xlabel("relative containment score")
+    ax.set_ylabel("candidate pairs (log)")
+    ax.set_title("(a) all-pairs census, 174,300 pieces", fontsize=8)
+    ax.legend(fontsize=7)
+    ax.grid(True, axis="y", lw=0.3, alpha=0.4)
+
+    summ = json.loads(
+        (ROOT / "runs/e19/e18_pairs/summary.json").read_text())
+    strata = [("exact_band2", "exact, rel 0.70-0.90"),
+              ("exact_band3", "exact, rel >= 0.90"),
+              ("sketch_band3", "sketch, rel >= 0.90")]
+    y = [summ["per_stratum"][k]["precision"] * 100 for k, _ in strata]
+    lo = [summ["per_stratum"][k]["lo"] * 100 for k, _ in strata]
+    hi = [summ["per_stratum"][k]["hi"] * 100 for k, _ in strata]
+    ax2.bar(range(3), y, 0.5,
+            color=["#4a7ebb", "#1f3f73", "#b04a3a"],
+            yerr=[np.array(y) - np.array(lo),
+                  np.array(hi) - np.array(y)],
+            capsize=3, error_kw=dict(lw=0.9))
+    for i, (k, _) in enumerate(strata):
+        n = summ["per_stratum"][k]["n"]
+        ax2.text(i, hi[i] + 2, f"n={n}", ha="center", fontsize=6.5)
+    ax2.set_xticks(range(3))
+    ax2.set_xticklabels([s[1] for s in strata], fontsize=6.5, rotation=12)
+    ax2.set_ylabel("precision of channel (%)")
+    ax2.set_ylim(0, 108)
+    ax2.set_title("(b) confirmed-copy precision, stratified audit",
+                  fontsize=8)
+    ax2.grid(True, axis="y", lw=0.3, alpha=0.4)
+    for ax_ in (ax, ax2):
+        ax_.tick_params(labelsize=7)
+    fig.tight_layout()
+    save(fig, "fig8_census")
+
+
 # ---------------------------------------------------------------- new figs
 def _e1_groups():
     """Shared group order for the recall matrix (Table I / heatmap)."""
