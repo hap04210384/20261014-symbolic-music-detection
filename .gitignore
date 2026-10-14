@@ -41,3 +41,6 @@ models/
 /tools/build_anyfim/vs_gt/CoParaCG/kernel.cu
 /tools/build_anyfim/vs_at/AnytimeMining/kernel.cu
 /tools/build_anyfim/**/x64/
+
+# 发布副本（解压后的分发包，非源文件）
+/release/
