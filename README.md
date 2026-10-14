@@ -1,49 +1,87 @@
-# Kimi Work — 音乐 × AI 论文可复现代码库
+# Provable-Recall Screening with Structural Confirmation for Symbolic Music
 
-本目录是论文 **方向 B：位图加速的 AI 音乐原创性 / 训练数据复制检测**
-（目标期刊：IEEE TETCI，中科院 2 区）的全部可复现代码与实验工程。
+Code and experiments for the paper **"Provable-Recall Screening with Structural
+Confirmation: A Two-Layer Copy Detection System for Symbolic Music"**
+(submission target: IEEE Transactions on Emerging Topics in Computational
+Intelligence).
 
-创建：2026-10-11
-维护原则：所有进入论文的图表、数字、实验结论，必须能由本目录代码 + 公开数据一键复现。
+Given a corpus of symbolic music (MIDI and its derivatives) and a query — a new
+submission, a generated sample, or a suspected infringement — the system finds
+every piece that shares a substantially copied span with the query, ranks the
+candidates, and returns note-level alignment evidence that a human adjudicator
+can check against a score. It combines:
 
-## 目录结构
+- **L1, a tolerant item-set screen** with a *provable* per-query recall
+  contract: an evidence lower bound, verified cell by cell on 337 adversarial
+  cells with zero violations, plus a rare-first *anytime* schedule with a
+  sound open-candidate bound after any budget prefix;
+- **L2/L3, a strict structural confirmation layer** that aligns ordered note
+  chains and cuts the fragment-level false-positive rate on style-similar
+  hard negatives to 2.1% at 83.9% recall under transcription noise.
 
-| 路径 | 内容 |
+Measured on the full **174,300-piece** Lakh MIDI corpus: the index builds in
+24.75 s, answers queries at 41.9 ms (p50) with 100% planted recall, and scales
+to publisher workloads on a single commodity workstation.
+
+## Dataset — download it yourself (not redistributed here)
+
+**We do not provide the dataset in this repository.** The benchmark corpus is
+publicly available; please download it yourself:
+
+- **Lakh MIDI full** — HuggingFace dataset `roszcz/lakh-lmd-full`
+  (community mirror of Lakh MIDI v0.1, 174,300 pieces, 55 parquet shards,
+  ~9 GB). If huggingface.co is unreachable from your network, set
+  `HF_ENDPOINT=https://hf-mirror.com`.
+- Verify your download against [`docs/SHA256SUMS_lmd_parquet.txt`](docs/SHA256SUMS_lmd_parquet.txt),
+  then encode the corpus deterministically:
+
+```bash
+python -u tools/download_all_shards.py --budget 250   # resumable; repeat until 55/55
+python -u tools/build_corpus.py --shards data/raw/lmd_parquet \
+    --out data/processed/lmd --tiers 10000 100000 0 --seed 42
+```
+
+Due to its size (~9 GB) and license terms, the raw corpus, the encoded
+transaction cache, and the FIMI tier files are **excluded from this
+repository by design**. Both steps above are incremental and resumable.
+
+## Reproduce the paper
+
+See [REPRODUCE.md](REPRODUCE.md) for the two supported routes:
+
+- **Fast (~5 min)** — use the shipped experiment outputs in `runs/` and
+  rebuild the manuscript:
+  `gunzip runs/e63/pairs.jsonl.gz && python -u src/publish/build_manuscript.py`
+- **Full (~1 day, mostly download)** — `bash scripts/run_all.sh` from the raw
+  corpus.
+
+Every number, table, and figure in the paper traces to
+[`docs/paper_number_lineage.md`](docs/paper_number_lineage.md): script →
+result file → git commit.
+
+## Layout
+
+| Path | Contents |
 |---|---|
-| `docs/` | 论文设计方案、实验协议、写作材料 |
-| `src/` | 正式代码（引擎移植、容错扩展、检测系统、混合级联） |
-| `experiments/` | E1–E7 实验脚本（每个实验一个子目录） |
-| `data/` | 数据说明与下载/预处理脚本（大数据集不入库，只存指针与校验和） |
-| `results/` | 实验输出（图表、指标表；由实验脚本生成，可删除重跑） |
-| `notebooks/` | 探索性分析与图表微调 |
+| `src/adapter/` | detection system: event encoder, tolerant screen, structural confirmation, cascade, baselines |
+| `src/publish/` | manuscript and figure build scripts |
+| `tools/` | experiment scripts (E1–E6) and the data pipeline |
+| `scripts/run_all.sh` | one-click full reproduction (incremental stages) |
+| `runs/` | experiment outputs behind every paper number |
+| `results/figures/` | all figures as EMF/SVG, embedded in the manuscript |
+| `results/refs/` | literature-verification worksheets |
+| `docs/` | experiment protocols, number lineage, dataset checksums |
 
-## 写作规范
+## Environment
 
-论文稿件一律按 `docs/writing_conventions.md` 执行：文件名 `Manuscript.docx`、
-Word 元数据作者 = 第一作者（不得出现工具名）、图表一律 EMF 嵌入。
+Python 3.12, no GPU required. `pip install -r requirements.txt`
+(conda equivalent: `environment.yml`). EMF figure embedding uses Inkscape on
+PATH; all SVG/PNG sources are provided, so the pipeline also runs without it.
+The two FIM engines reused from our companion paper (under review) are needed
+only for the G2 FIM-enumeration baseline; their version-locked sources are
+registered in `src/SOURCES.txt`.
 
-## 可复现性规则（进代码前必读）
+## License
 
-1. **环境固定**：Python 版本与依赖见 `environment.yml` / `requirements.txt`，任何新依赖必须同时写入两者之一。
-2. **数据可再得**：原始数据不入库。每个数据集在 `data/README.md` 登记：来源 URL、版本/下载日期、SHA-256 或 MD5 校验和、许可条款（GigaMIDI 仅 fair dealing 用途；Lakh 仅作对照）。
-3. **随机性受控**：所有实验脚本接受 `--seed` 参数；论文中每个带置信区间的数字来自 ≥5 个种子的汇总。
-4. **结果可重跑**：`results/` 下每个文件必须能由对应 `experiments/` 脚本重建；禁止手工改图后不再保留生成脚本。
-5. **论文数字溯源**：论文终稿中的每个表格/图号，在 `docs/paper_number_lineage.md` 中登记：出自哪个脚本、哪次运行（git commit hash + 运行时间）。
-6. **引擎依赖**：A 论文（已投 EAAI）的 AnyFIM / TensorFIM 引擎以子模块或 `src/engine/` 形式引入；B 引用 A 为 under review，代码注释中注明来源。
-
-## 论文投稿信息（防遗忘）
-
-- 一志愿：IEEE TETCI（ISSN 2471-285X，中科院大类 2 区，小类 AI 3 区，单盲）
-- 平移备选：Neural Networks（2 区 Top）→ IEEE TBD（2 区）
-- 预期投稿时间：2027 年年中（M8）
-- 设计方案：`docs/B方向顶刊论文设计方案.md`
-
-## 在投论文全局跟踪
-
-| 论文 | 期刊 | 状态 | 投稿日 | 被拒后下一站 |
-|---|---|---|---|---|
-| A：FIM 挖掘引擎 | EAAI（1区 Top） | 在审 | 待登记 | 待登记 |
-| 神经符号规则供给 | Neurocomputing（2区 Top） | 在审 | 2026-10-11 | 待登记 |
-| （第三篇） | Applied Soft Computing（2区 Top） | 在审 | 待登记 | 待登记 |
-| （第四篇） | IEEE TBD（2区） | 在审 | 待登记 | 待登记 |
-| B：复制检测（本库） | TETCI（2区） | 撰写中 | — | Neural Networks → TBD |
+MIT for the code in this repository. The datasets (Lakh MIDI, GigaMIDI) retain
+their own licenses; see `data/README.md`.
