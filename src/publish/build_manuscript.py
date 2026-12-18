@@ -4,13 +4,18 @@
 - Figures embedded as EMF via manual drawing XML (python-docx cannot
   parse EMF headers; we register the part ourselves with content type
   image/x-emf).
-- Core properties: author = corresponding author Yalong Zhang.
+- Core properties: author = corresponding author Yalong Zhang
+  (blank when building the anonymized review copy).
 - Numbers are read live from runs/*/ so the manuscript re-builds as
   experiments are re-run on the full corpus.
+- JNMR reviews double-anonymous: MANUSCRIPT_ANONYMIZE=1 (the default)
+  strips the author block, affiliation footnote, and identifying core
+  properties; set MANUSCRIPT_ANONYMIZE=0 for the camera-ready copy.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -48,6 +53,10 @@ ACK = ("This work was supported by the Key Science and Technology "
        "Technology under Grant 2025K192, and by the \u201cPioneer and "
        "Leading Goose+X\u201d R&D Program of the Department of Science and "
        "Technology of Zhejiang Province under Grant 2024C01227.")
+
+# Double-anonymous review copy (JNMR). Default ON; set
+# MANUSCRIPT_ANONYMIZE=0 to build the identified camera-ready version.
+ANONYMIZE = os.environ.get("MANUSCRIPT_ANONYMIZE", "1") != "0"
 
 REFERENCES = [
  "R. Typke, R. C. Veltkamp, and F. Wiering, \u201cSearching notated "
@@ -1026,15 +1035,16 @@ def build() -> None:
     spacer(doc)  # spacer, as in the template
 
     p = doc.add_paragraph(style="Authors")
-    for i, (name, mark) in enumerate([
-            ("Xuemei Li", "1"), ("Jianping Deng", "1"),
-            ("Meng Huang", "2"), ("Bao Wang", "2"),
-            ("Yalong Zhang", "2*")]):
-        if i:
-            p.add_run(", " if i < 4 else ", and ")
-        p.add_run(name)
-        r = p.add_run(mark)
-        r.font.superscript = True
+    if not ANONYMIZE:
+        for i, (name, mark) in enumerate([
+                ("Xuemei Li", "1"), ("Jianping Deng", "1"),
+                ("Meng Huang", "2"), ("Bao Wang", "2"),
+                ("Yalong Zhang", "2*")]):
+            if i:
+                p.add_run(", " if i < 4 else ", and ")
+            p.add_run(name)
+            r = p.add_run(mark)
+            r.font.superscript = True
 
     # affiliations, funding and the corresponding-author note go to a
     # first-page footnote, as the IEEE Transactions template requires.
@@ -1044,7 +1054,8 @@ def build() -> None:
     # 10-pt blank line -- sits between the authors and the abstract.
     # The invisible footnote anchor (customMarkFollows + Symbol space,
     # as in the template) opens the abstract paragraph itself.
-    fid = add_affiliation_footnote(doc)
+    # In the anonymized review copy the footnote is omitted entirely.
+    fid = None if ANONYMIZE else add_affiliation_footnote(doc)
 
     p_auth_pr = doc.paragraphs[-1]._p.get_or_add_pPr()
     p_auth_pr.append(_copy.deepcopy(SECT_1COL[0]))
@@ -1054,11 +1065,12 @@ def build() -> None:
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_before = Pt(1)
     # invisible footnote anchor at the very start of the abstract
-    p._p.get_or_add_pPr().addnext(parse_xml(
-        '<w:r %s><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>'
-        '<w:footnoteReference w:customMarkFollows="1" w:id="%d"/>'
-        '<w:sym w:font="Symbol" w:char="F020"/></w:r>'
-        % (nsdecls("w"), fid)))
+    if fid is not None:
+        p._p.get_or_add_pPr().addnext(parse_xml(
+            '<w:r %s><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>'
+            '<w:footnoteReference w:customMarkFollows="1" w:id="%d"/>'
+            '<w:sym w:font="Symbol" w:char="F020"/></w:r>'
+            % (nsdecls("w"), fid)))
     r = p.add_run("Abstract")
     r.bold = True
     r.italic = True
@@ -1077,9 +1089,11 @@ def build() -> None:
          "carries no recall guarantee and explodes at the support levels "
          "copying requires; and the set-similarity engines behind "
          "large-scale deduplication are structurally blind to contained "
-         "copies. We show that this trade-off is architectural rather "
-         "than fundamental and dissolve it by giving the two layers "
-         "different contracts. A tolerant item-set screen guarantees "
+         "copies\u2014a negative theorem we prove and measure. We show "
+         "that this trade-off is forced by the resemblance-ranked "
+         "design itself and dissolve it by changing the unit of "
+         "design from similarity scores to certified contracts: a "
+         "tolerant item-set screen guarantees "
          "recall per query through an evidence lower bound, verified "
          f"cell by cell on {N['e2_n']} adversarial cells with zero "
          "violations, and its rare-first anytime schedule answers in "
@@ -1199,20 +1213,31 @@ def build() -> None:
                                          "(\u03c1 = 0.62 \u2265 0.5) as "
                                          "a publisher-readable verdict.")))
     para(doc,
-         "This paper's thesis is architectural: the three requirements "
-         "decompose across two layers with different contracts. The "
-         "first layer maximizes recall under a stated noise model and "
-         "proves it\u2014an evidence lower bound that holds for any "
-         "query whose per-note deviation stays within declared "
-         "tolerances. The second layer maximizes precision by checking "
-         "structure that style peers do not share: the ordered chain "
-         "of notes with their inter-onset intervals. We additionally "
-         "require the first layer to be anytime [8]: under a partial "
-         "budget it must return the best partial answer together with a "
-         "sound bound on what remains open. To our knowledge, no prior "
-         "copy-detection system states and audits its screening "
-         "contract as a per-query recall guarantee under a declared "
-         "noise model.")
+         "The contribution is not the assembly of these layers but a "
+         "change in the unit of design. Fifty years of retrieval "
+         "research have optimized one quantity: resemblance, estimated "
+         "corpus-side and cut at a threshold. This paper replaces that "
+         "unit with a contract\u2014certified retrieval, in which every "
+         "layer must state and honor a machine-auditable guarantee. The "
+         "shift is forced, not stylistic: Proposition 1 proves that no "
+         "corpus-side resemblance threshold attains complete recall on "
+         "contained copies, so the incumbent paradigm cannot be tuned "
+         "into the required guarantee no matter how its indices are "
+         "engineered. The instantiated components\u2014a rare-first "
+         "tolerant screen and an ordered-chain confirmation\u2014are "
+         "vehicles for the paradigm; what is new is that the screen's "
+         "per-query recall is certified by a sound evidence lower bound "
+         "under a declared noise model and then audited empirically "
+         "cell by cell, and that the anytime schedule turns partial "
+         "computation into a certified partial answer with a bound on "
+         "what remains open, rather than an optimistic estimate. For "
+         "editorial and musicological practice the certificate changes "
+         "the artifact a screening system hands over: not a ranked list "
+         "to be taken on faith, but a verdict whose recall floor and "
+         "alignment evidence an expert can check against the score. To "
+         "our knowledge, no prior copy-detection system states and "
+         "audits its screening contract as a per-query recall guarantee "
+         "under a declared noise model.")
     para(doc,
          "Our findings, all measured on the Lakh MIDI corpus "
          f"(full corpus, {N['e4_max']:,} pieces), are: "
@@ -1247,10 +1272,11 @@ def build() -> None:
          "by a contract it must honor, and every reported number is a "
          "measurement of contract compliance rather than a tuned "
          "operating point. The contributions are: "
-         "(1) an architectural decomposition of copy detection into a "
-         "provable-recall screening problem and a structural "
-         "confirmation problem, with formal contracts for each layer, "
-         "motivated by a negative result that is also a theorem "
+         "(1) a certified-retrieval paradigm for copy detection, in "
+         "which screening is formulated as a provable-recall problem "
+         "and confirmation as a structural-verification problem, each "
+         "with a formal contract\u2014the paradigm shift justified by a "
+         "negative theorem that is also a constructive diagnosis "
          "(Proposition 1: no corpus-side resemblance threshold attains "
          "complete recall on contained copies) and validated "
          "empirically: no single "
@@ -1608,9 +1634,10 @@ def build() -> None:
     para(doc,
          "Baselines. Set-Jaccard corpus scan, SIATEC-family pattern "
          "discovery [2], and n-gram Jaccard (Section V-A); the two "
-         "frequent-itemset engines of our companion papers (under "
-         "review) serve as enumeration baselines. They are independent "
-         "of\u2014and not contributions of\u2014this paper; for "
+         "frequent-itemset engines of two companion manuscripts "
+         "(currently under review) serve as enumeration baselines. They "
+         "are independent of\u2014and not contributions of\u2014this "
+         "paper; for "
          "completeness, Algorithm 1 gives "
          "pseudocode of the full pipeline, and the released source "
          "contains both engines' complete implementation details.")
@@ -2340,8 +2367,11 @@ def build() -> None:
          "2.1% fragment-level false positives on style-similar hard "
          "negatives, decision-latency queries on a "
          f"{N['e4_max']:,}-piece corpus, and alignment evidence that a "
-         "musician can check against a score. What makes the contracts "
-         "transferable is that none of them is specific to music: any "
+         "musician can check against a score. The broader claim is that "
+         "certified retrieval\u2014contracts, not thresholds, as the "
+         "unit of design\u2014generalizes beyond this task: what makes "
+         "the contracts transferable is that none of them is specific "
+         "to music; any "
          "domain where a long container hides a short copied span, and "
          "where style peers defeat set similarity, admits the same "
          "evidence-bound screen and chain confirmation. Future work "
@@ -2381,13 +2411,18 @@ def build() -> None:
         # References style auto-numbers the list; do NOT add a literal "[n]" prefix
         p.add_run(ref)
 
-    # full-width closing line after the reference list
-    full_width(doc, lambda: spacer(doc, sz=12, line=8))
+    # full-width closing line after the reference list (kept minimal so
+    # it does not spill onto a dangling last page)
+    full_width(doc, lambda: spacer(doc, sz=4, line=4))
 
     # --- core properties ------------------------------------------------------------
     cp = doc.core_properties
-    cp.author = "Yalong Zhang"
-    cp.last_modified_by = "Yalong Zhang"
+    if ANONYMIZE:
+        cp.author = ""
+        cp.last_modified_by = ""
+    else:
+        cp.author = "Yalong Zhang"
+        cp.last_modified_by = "Yalong Zhang"
     cp.title = TITLE
     cp.subject = "copy detection, symbolic music"
     cp.comments = ""
