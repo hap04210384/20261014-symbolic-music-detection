@@ -1165,7 +1165,12 @@ def build() -> None:
          "algorithmic elegance, but exact enumeration explodes at the "
          "support levels copying detection requires (Section 5.1 "
          "quantifies this), and pattern sets are not ranked "
-         "candidates.")
+         "candidates. This paper shows that all three requirements "
+         "are attainable at once, by giving screening and "
+         "confirmation different contracts: recall proved per query "
+         "by a sound evidence bound, precision delivered as note-"
+         "level alignment evidence a human can check against the "
+         "score.")
     para(doc,
          f"Nor can the gap be closed by re-tuning the engines that power "
          f"large-scale deduplication. The obstacle is geometric: a copied "
