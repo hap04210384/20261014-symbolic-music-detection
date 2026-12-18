@@ -708,6 +708,9 @@ def caption(doc, text, size=8):
     # ~80 pt of column space
     p = doc.add_paragraph(style="Figure Caption")
     rich_add(p, text, size=size)
+    # half a line of air after every figure caption (the caption itself
+    # is 8 pt at ~9.6 pt single pitch, so half a line is ~5 pt)
+    p.paragraph_format.space_after = Pt(5)
     # keep the caption glued to the figure above it (no orphaned
     # captions across page/column breaks)
     prev = p._p.getprevious()
@@ -1014,11 +1017,12 @@ def add_affiliation_footnote(doc):
 def tabletitle(doc, label, title):
     # "Table Title" is an all-caps IEEE template style; use the normal-case
     # Figure Caption style instead (JNMR submission, de-IEEE'd format).
+    # Label and caption share one line: "Table 3. Recall matrix ...",
+    # with half a line of air before the title.
     p = doc.add_paragraph(style="Figure Caption")
-    rich_add(p, label)
-    p2 = doc.add_paragraph(style="Figure Caption")
-    rich_add(p2, title)
-    return [p, p2]
+    rich_add(p, label + " " + title)
+    p.paragraph_format.space_before = Pt(5)
+    return [p]
 
 
 def full_width(doc, emit):
