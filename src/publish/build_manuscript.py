@@ -1427,7 +1427,7 @@ def build() -> None:
          "bins differ by at most k_bin and k_vel bins respectively. "
          "A planted copy of a span X is produced by transforming "
          "every event of X with one of the six families of Section "
-         "IV; the declared screen tolerance k = (2, 1, 1) covers all "
+         "4; the declared screen tolerance k = (2, 1, 1) covers all "
          "families except transposition beyond \u00b12 semitones "
          "and transcription jitter beyond \u00b11 bin, which the "
          "interval-sketch index of Section 3.2 handles separately.")
@@ -2043,7 +2043,7 @@ def build() -> None:
          "escapes the contiguity threshold: an honest boundary of "
          "chain-based confirmation that mirrors the distributed-"
          "memorization blind spot of sequential detectors.  Section "
-         "VI-D replaces the emulator with an actually trained "
+         "6.4 replaces the emulator with an actually trained "
          "transformer and asks whether real overfitting reproduces "
          "this spectrum.")
     add_emf(doc, "fig6_memorization", 8.0)
