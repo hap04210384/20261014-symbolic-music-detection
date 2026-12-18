@@ -823,34 +823,78 @@ def three_line_table(doc, header, rows, size=8, title=None, full=False,
     return t
 
 
-def mono_block(doc, lines, size=7):
-    """Monospace block (pseudocode): single-cell bordered table, lines
-    wrapped to fit a 3.5-inch column; the row is pinned against
-    splitting so the block never breaks across a column or page."""
+def mono_block(doc, title, header, body, size=7):
+    """Algorithm pseudocode in booktabs (three-line) style: heavy rule
+    above the title, thin rule under the Input/Output header, heavy
+    rule at the bottom; no verticals or side borders.  Lines are
+    wrapped to fit a 3.5-inch column and the single row is pinned
+    against splitting so the block never breaks across a column or
+    page."""
     import textwrap
-    wrapped = []
-    for ln in lines:
-        wrapped.extend(textwrap.wrap(ln, width=50,
+
+    def wrap(lines):
+        out = []
+        for ln in lines:
+            out.extend(textwrap.wrap(ln, width=50,
                                      subsequent_indent="    ",
                                      break_long_words=False)
                        or [""])
+        return out
+
+    header_w = wrap(header)
+    body_w = wrap(body)
+
     t = doc.add_table(rows=1, cols=1)
     t.alignment = 1
     from docx.oxml import OxmlElement
     trPr = t.rows[0]._tr.get_or_add_trPr()
     trPr.append(OxmlElement("w:cantSplit"))
+
+    # kill every inherited/default table border, then draw only the
+    # three booktabs rules
+    tblPr = t._tbl.tblPr
+    tb = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "nil")
+        tb.append(el)
+    tblPr.append(tb)
+
     cell = t.cell(0, 0)
     cell.text = ""
-    p = cell.paragraphs[0]
-    p.paragraph_format.space_after = Pt(0)
-    p.paragraph_format.space_before = Pt(0)
-    for i, line in enumerate(wrapped):
-        if i:
-            p.add_run().add_break()
-        r = p.add_run(line)
-        r.font.name = "Consolas"
-        r.font.size = Pt(size)
-        r._element.rPr.rFonts.set(qn("w:eastAsia"), "Consolas")
+    _cell_edge(cell, "top", 12)
+    _cell_edge(cell, "bottom", 12)
+
+    def _nil_lr():
+        tcPr = cell._tc.get_or_add_tcPr()
+        borders = tcPr.find(qn("w:tcBorders"))
+        for edge in ("left", "right"):
+            el = OxmlElement(f"w:{edge}")
+            el.set(qn("w:val"), "nil")
+            borders.append(el)
+    _nil_lr()
+
+    def emit(lines, bold=False, last_rule=False):
+        for i, line in enumerate(lines):
+            p = cell.add_paragraph()
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.space_before = Pt(0)
+            r = p.add_run(line)
+            r.font.name = "Consolas"
+            r.font.size = Pt(size)
+            r.font.bold = bold
+            r._element.rPr.rFonts.set(qn("w:eastAsia"), "Consolas")
+            if last_rule and i == len(lines) - 1:
+                # thin booktabs middle rule under the header
+                p._p.get_or_add_pPr().append(parse_xml(
+                    '<w:pBdr %s><w:bottom w:val="single" w:sz="6" '
+                    'w:space="2" w:color="000000"/></w:pBdr>'
+                    % nsdecls("w")))
+
+    cell.paragraphs[0]._p.getparent().remove(cell.paragraphs[0]._p)
+    emit([title], bold=True)
+    emit(header_w, last_rule=True)
+    emit(body_w)
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
     return t
 
@@ -1588,30 +1632,35 @@ def build() -> None:
          "what makes the false-positive rate of Section 5.5 "
          "interpretable: when confirmation fails, the misaligned "
          "chain shows why.", indent=0.5)
-    mono_block(doc, [
+    mono_block(
+        doc,
         "Algorithm 1  Two-layer copy detection (query q, index I)",
-        "Input:  q = (e1..eq); inverted index I; k_screen = (2,1,1);",
-        "        k_confirm = (1,0,0); threshold tau; contiguity rho;",
-        "        top-C; budget B",
-        "Output: confirmed copies (P, chain, delta) with",
-        "        |chain| >= rho * q",
-        " 1: order <- positions of q sorted by |N_k(item_i)| ascending",
-        " 2: score <- {P: 0}; u <- 0",
-        " 3: while u < q and budget(B) do",
-        " 4:     for P in I[N_k(item_order[u])] do",
-        " 5:         score[P] <- score[P] + 1",
-        " 6:     u <- u + 1",
-        " 7:     open <- {P : score[P] + (q-u) >= tau}   // Theorem 1",
-        " 8: end while",
-        " 9: C <- top-C union of tolerant and verbatim rankings of open",
-        "10: for P in C do",
-        "11:     A <- strict-anchor matches of q against P",
-        "12:     delta <- modal offset (j - i) over A   // transposition",
-        "13:     if weak vote then delta <- interval-sketch estimate",
-        "14:     chain <- windowed LCS over A under offset delta",
-        "15:     if |chain| >= rho * q then emit (P, chain, delta)",
-        "16: end for",
-    ])
+        header=[
+            "Input:  q = (e1..eq); inverted index I; k_screen = (2,1,1);",
+            "        k_confirm = (1,0,0); threshold tau; contiguity rho;",
+            "        top-C; budget B",
+            "Output: confirmed copies (P, chain, delta) with",
+            "        |chain| >= rho * q",
+        ],
+        body=[
+            " 1: order <- positions of q sorted by |N_k(item_i)| ascending",
+            " 2: score <- {P: 0}; u <- 0",
+            " 3: while u < q and budget(B) do",
+            " 4:     for P in I[N_k(item_order[u])] do",
+            " 5:         score[P] <- score[P] + 1",
+            " 6:     u <- u + 1",
+            " 7:     open <- {P : score[P] + (q-u) >= tau}   // Theorem 1",
+            " 8: end while",
+            " 9: C <- top-C union of tolerant and verbatim rankings of open",
+            "10: for P in C do",
+            "11:     A <- strict-anchor matches of q against P",
+            "12:     delta <- modal offset (j - i) over A   // transposition",
+            "13:     if weak vote then delta <- interval-sketch estimate",
+            "14:     chain <- windowed LCS over A under offset delta",
+            "15:     if |chain| >= rho * q then emit (P, chain, delta)",
+            "16: end for",
+        ],
+    )
 
     # --- IV. setup ------------------------------------------------------------
     h1(doc, "4. Experimental Setup")
