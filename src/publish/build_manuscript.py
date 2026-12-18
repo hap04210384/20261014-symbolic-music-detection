@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Build Manuscript.docx per docs/writing_conventions.md.
+"""Build Manuscript_Anonymous.docx per docs/writing_conventions.md.
 
 - Figures embedded as EMF via manual drawing XML (python-docx cannot
   parse EMF headers; we register the part ourselves with content type
@@ -32,7 +32,7 @@ from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[2]
 FIGDIR = ROOT / "results/figures"
-OUT = ROOT / "Manuscript.docx"
+OUT = ROOT / "Manuscript_Anonymous.docx"
 
 # Paper title is read from a local, git-ignored file (paper_title.txt) so the
 # public repository stays venue- and title-agnostic; fall back to a neutral
@@ -312,7 +312,7 @@ def nums():
 
 
 def e1_table_rows():
-    """Aggregate runs/e1/matrix.jsonl into Table II rows:
+    """Aggregate runs/e1/matrix.jsonl into Table 2 rows:
     transformation group x strength, recall % per span length."""
     rows = load("e1/matrix.jsonl")
     lengths = [2, 4, 8, 16]
@@ -561,7 +561,7 @@ def add_emf(doc: Document, name: str, width_cm: float, center=True) -> None:
 # ---------------------------------------------------------------- helpers
 def h1(doc, text):
     p = doc.add_paragraph(style="Heading 1")
-    p.add_run(text.upper())
+    p.add_run(text)
 
 
 def h2(doc, text):
@@ -572,7 +572,7 @@ def h2(doc, text):
     p.add_run(text)
 
 
-def drop_cap(doc, text):
+def para(doc, text):
     """First Introduction paragraph with an IEEE-style 3-line dropped
     capital, replicating the Transactions template exactly (framePr
     dropCap=drop lines=3, small-caps lead-in, exact 724-twip frame line).
@@ -968,9 +968,11 @@ def add_affiliation_footnote(doc):
 
 
 def tabletitle(doc, label, title):
-    p = doc.add_paragraph(style="Table Title")
+    # "Table Title" is an all-caps IEEE template style; use the normal-case
+    # Figure Caption style instead (JNMR submission, de-IEEE'd format).
+    p = doc.add_paragraph(style="Figure Caption")
     rich_add(p, label)
-    p2 = doc.add_paragraph(style="Table Title")
+    p2 = doc.add_paragraph(style="Figure Caption")
     rich_add(p2, title)
     return [p, p2]
 
@@ -989,6 +991,10 @@ def build() -> None:
     N = nums()
     # --- load two-column Transactions-style template, keep styles & sections
     doc = Document(str(TEMPLATE))
+    # the IEEE "Heading 1" style bakes in all-caps rendering; sentence-case
+    # headings for the JNMR submission
+    doc.styles["Heading 1"].font.all_caps = False
+    doc.styles["Heading 1"].font.small_caps = False
     # the template's default page header carries the instruction line
     # "> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER ..." on every
     # page; strip that paragraph, keep the page-number field
@@ -1114,7 +1120,7 @@ def build() -> None:
     p = doc.add_paragraph(style="Normal")
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_before = Pt(5)
-    r = p.add_run("Index Terms")
+    r = p.add_run("Keywords")
     r.bold = True
     r.italic = True
     r.font.size = Pt(9)
@@ -1127,8 +1133,8 @@ def build() -> None:
     r2.font.size = Pt(9)
 
     # --- I. introduction ----------------------------------------------------
-    h1(doc, "I. Introduction")
-    drop_cap(doc,
+    h1(doc, "1. Introduction")
+    para(doc,
          "Music publishers, dataset curators, and generative-music "
          "deployments share a common need: given a corpus of symbolic "
          "music (MIDI and its derivatives) and a query\u2014a new "
@@ -1139,7 +1145,7 @@ def build() -> None:
          "paper finds on the order of "
          f"{N['e19f_est']['exact_band3'] / 1e3:.0f}k verbatim-level "
          "duplicate pairs in a single public corpus mirror alone "
-         "(Section VI-C).")
+         "(Section 6.3).")
     para(doc,
          "The requirement list is demanding. Recall must survive the "
          "noise of real-world reuse: transposition, tempo change, "
@@ -1160,7 +1166,7 @@ def build() -> None:
          "successors) [2], [9], [10] discover repeated patterns with "
          "algorithmic elegance, but exact enumeration explodes "
          "combinatorially at the support levels copying detection "
-         "requires (we quantify this in Section V-A), and pattern sets "
+         "requires (we quantify this in Section 5.1), and pattern sets "
          "are not ranked candidates.")
     para(doc,
          f"Nor can the gap be closed by re-tuning the engines that power "
@@ -1171,11 +1177,11 @@ def build() -> None:
          f"{N['e20_dj_p75']:.3f} over our 337-cell "
          "adversarial audit), and no band configuration of a "
          "MinHash-LSH index recovers such a donor at any operating "
-         "point (Section V-G). Relative overlap has no threshold at "
+         "point (Section 5.7). Relative overlap has no threshold at "
          "which a contained copy becomes visible, so resemblance cannot "
          "be tuned into recall; containment must be verified "
          "query-side, not estimated corpus-side (Proposition 1 "
-         "formalizes the invisibility; Section V-G measures it). This "
+         "formalizes the invisibility; Section 5.7 measures it). This "
          "negative result "
          "is what motivates the architecture: the screen's contract "
          "must be stated on evidence, not on similarity.")
@@ -1188,13 +1194,13 @@ def build() -> None:
          "and embedding-centric methods, like query-by-humming lineage "
          "[13], [14], do not provide a symbolic, per-query recall "
          "guarantee of the kind a publisher can contract against. "
-         "Fig. 1 previews the whole system as an evidence funnel: "
+         "Figure 1 previews the whole system as an evidence funnel: "
          "candidate sets narrow through the L1 screen and the L2 "
          "top-C gate while the recall floor (Theorem 1) stays unbroken; "
          "L3 inspects survivors under a structural lens, and confirmed "
          "matches ship as adjudicable reports.")
     full_width(doc, lambda: (add_emf(doc, "fig1_alt", 16.0),
-                             caption(doc, "Fig. 1. The evidence funnel of "
+                             caption(doc, "Figure 1. The evidence funnel of "
                                          "the proposed pipeline, with one "
                                          "query traced end to end (amber "
                                          "markers). Left: the Lakh MIDI "
@@ -1310,17 +1316,17 @@ def build() -> None:
          "every number, table, and figure in this paper from the raw "
          "corpus download.")
     para(doc,
-         "Section II reviews related work. Section III formalizes the "
+         "Section 2 reviews related work. Section 3 formalizes the "
          "problem, states the evidence-bound theorem, and describes "
-         "the three processing layers. Section IV details the "
-         "experimental setup and operating parameters. Section V "
-         "reports controlled experiments; Section VI reports "
-         "real-world studies. Section VII discusses limitations and "
-         "deployment considerations, and Section VIII concludes.")
+         "the three processing layers. Section 4 details the "
+         "experimental setup and operating parameters. Section 5 "
+         "reports controlled experiments; Section 6 reports "
+         "real-world studies. Section 7 discusses limitations and "
+         "deployment considerations, and Section 8 concludes.")
 
     # --- II. related work ---------------------------------------------------
-    h1(doc, "II. Related Work")
-    h2(doc, "A. Symbolic music retrieval and pattern discovery")
+    h1(doc, "2. Related Work")
+    h2(doc, "2.1 Symbolic music retrieval and pattern discovery")
     para(doc,
          "Sequence-based matching of notated music under edit distance "
          "and transportation distance was established by Typke et al. "
@@ -1349,7 +1355,7 @@ def build() -> None:
          "that exact structural alignment becomes affordable, while "
          "the bound certifies that nothing outside the set needs "
          "alignment at all.")
-    h2(doc, "B. Memorization in generative models")
+    h2(doc, "2.2 Memorization in generative models")
     para(doc,
          "Carlini et al. [11] demonstrated that large language models "
          "regurgitate training sequences and that extraction is "
@@ -1367,12 +1373,12 @@ def build() -> None:
     para(doc,
          "Publishers "
          "consequently need batch screening tools rather than per-sample "
-         "membership oracles. Our controlled experiments (Section VI-A) "
+         "membership oracles. Our controlled experiments (Section 6.1) "
          "emulate the memorization spectrum without training neural "
          "models, using n-gram order and a copy operator\u2014a "
          "deliberately transparent stand-in that exposes exactly where "
          "contiguity-based detection breaks down.")
-    h2(doc, "C. Anytime algorithms")
+    h2(doc, "2.3 Anytime algorithms")
     para(doc,
          "Zilberstein [8] formalized anytime algorithms: interruptible "
          "procedures whose intermediate results improve monotonically "
@@ -1397,17 +1403,17 @@ def build() -> None:
          "cell-by-cell audited for music retrieval.")
 
     # --- III. system --------------------------------------------------------
-    h1(doc, "III. System")
+    h1(doc, "3. System")
     para(doc,
-         "Fig. 2 shows the pipeline. All layers operate on a shared "
+         "Figure 2 shows the pipeline. All layers operate on a shared "
          "event encoding; the screen and the confirmation use different "
          "tolerances by design.")
-    h2(doc, "A. Problem statement and notation")
+    h2(doc, "3.1 Problem statement and notation")
     para(doc,
          "A piece P = (e\u2081, \u2026, e_n) is a sequence of note "
          "events e_i = (t_i, p_i, d_i, v_i): onset time, MIDI pitch, "
          "duration, and velocity. An encoding \u03c6 maps each event "
-         "to an item, a tuple of quantized features (Section III-B); "
+         "to an item, a tuple of quantized features (Section 3.2); "
          "the item set S(P), the union of {\u03c6(e_i)} over all "
          "positions, discards order "
          "and repetition. For tolerance vector k = (k_pitch, k_bin, "
@@ -1420,7 +1426,7 @@ def build() -> None:
          "IV; the declared screen tolerance k = (2, 1, 1) covers all "
          "families except transposition beyond \u00b12 semitones "
          "and transcription jitter beyond \u00b11 bin, which the "
-         "interval-sketch index of Section III-B handles separately.")
+         "interval-sketch index of Section 3.2 handles separately.")
     para(doc,
          "Problem. Given a corpus D = {P\u2081, \u2026, P_N} and a "
          "query fragment q, return a ranked candidate list with "
@@ -1449,7 +1455,7 @@ def build() -> None:
          "overlap. \u220e",
          indent=0.4)
     full_width(doc, lambda: (add_emf(doc, "fig1_architecture", 16.0),
-                             caption(doc, "Fig. 2. Two-layer "
+                             caption(doc, "Figure 2. Two-layer "
                                          "copy detection pipeline. (a) A "
                                          "publisher-scale corpus is "
                                          "encoded once into a rare-first "
@@ -1467,7 +1473,7 @@ def build() -> None:
                                          "arrows mark data flow; amber "
                                          "markers trace one query end to "
                                          "end.")))
-    h2(doc, "B. Event encoding and index construction")
+    h2(doc, "3.2 Event encoding and index construction")
     para(doc,
          "Each piece is quantized onto a fixed grid (125 ms per bin "
          "at ticks-per-beat 8) and encoded per note as a "
@@ -1493,7 +1499,7 @@ def build() -> None:
          "contributes |S(P)| postings). Build time and memory grow "
          "linearly with corpus size; incremental "
          "updates append postings for new pieces without rebuilding.")
-    h2(doc, "C. L1: tolerant screening with a provable bound")
+    h2(doc, "3.3 L1: tolerant screening with a provable bound")
     para(doc,
          "A query is processed position by position in rare-first "
          "order; each position contributes +1 to every piece that "
@@ -1520,14 +1526,14 @@ def build() -> None:
          "Two consequences matter operationally. First, the recall "
          "contract is auditable per query: measuring donor score "
          "\u2265 bound on adversarial cells verifies it cell by cell "
-         "(Section V-B). Second, the anytime contract is sound: "
+         "(Section 5.2). Second, the anytime contract is sound: "
          "after any budget prefix, the best partial answer plus "
          "O_u is a complete description of the search state, so "
          "interruption never loses a certified answer. Rare-first "
          "ordering greedily minimizes the growth of |O_u|, because a "
          "rare position eliminates, in expectation, the largest "
          "fraction of currently open pieces per unit of budget; "
-         "Section V-C quantifies the resulting gap in the certified "
+         "Section 5.3 quantifies the resulting gap in the certified "
          "bound against hot-first processing.")
     para(doc,
          "Complexity. Index construction is O(\u03a3_P |S(P)|). A "
@@ -1542,7 +1548,7 @@ def build() -> None:
          f"index builds in {N['e4_build']} s and queries run at "
          f"p50 = {N['e4_p50']} ms on the full "
          f"{N['e4_max']:,}-piece corpus.")
-    h2(doc, "D. L2/L3: re-ranking and structural confirmation")
+    h2(doc, "3.4 L2/L3: re-ranking and structural confirmation")
     para(doc,
          "The screen is deliberately permissive; verbatim counts "
          "re-rank its survivors, and the top-C union of tolerant and "
@@ -1572,10 +1578,10 @@ def build() -> None:
          "The confirmed chain is itself the deliverable evidence: it "
          "maps note for note onto both scores, and together with the "
          "estimated transposition and the score trace it is what a "
-         "publisher's adjudicator receives (Section VI-B). This "
+         "publisher's adjudicator receives (Section 6.2). This "
          "design choice \u2014 evidence as a by-product of the "
          "decision procedure, not a post-hoc visualization \u2014 is "
-         "what makes the false-positive rate of Section V-E "
+         "what makes the false-positive rate of Section 5.5 "
          "interpretable: when confirmation fails, the misaligned "
          "chain shows why.", indent=0.5)
     mono_block(doc, [
@@ -1604,7 +1610,7 @@ def build() -> None:
     ])
 
     # --- IV. setup ------------------------------------------------------------
-    h1(doc, "IV. Experimental Setup")
+    h1(doc, "4. Experimental Setup")
     para(doc,
          f"Corpus. The Lakh MIDI dataset [7] (mirrored parquet export), "
          f"up to "
@@ -1633,7 +1639,7 @@ def build() -> None:
          "the cascade suite). ")
     para(doc,
          "Baselines. Set-Jaccard corpus scan, SIATEC-family pattern "
-         "discovery [2], and n-gram Jaccard (Section V-A); the two "
+         "discovery [2], and n-gram Jaccard (Section 5.1); the two "
          "frequent-itemset engines of two companion manuscripts "
          "(currently under review) serve as enumeration baselines. They "
          "are independent of\u2014and not contributions of\u2014this "
@@ -1651,9 +1657,9 @@ def build() -> None:
          "re-downloads the corpus shards, rebuilds the index, and "
          "regenerates every table and figure from scratch.")
     para(doc,
-         "Operating parameters. Table I summarizes the production "
+         "Operating parameters. Table 1 summarizes the production "
          "configuration used unless a section states otherwise; the "
-         "ablations of Section V-F justify each choice.")
+         "ablations of Section 5.6 justify each choice.")
     three_line_table(doc,
         ["Parameter", "Value", "Role"],
         [["Quantization grid", "125 ms (tpb = 8)",
@@ -1672,11 +1678,11 @@ def build() -> None:
          ["Anytime budget B", "full (half ablated)",
           "rare-first schedule length"]],
         size=8,
-        title="TABLE I. Production operating parameters.")
+        title="Table 1. Production operating parameters.")
 
     # --- V. results -----------------------------------------------------------
-    h1(doc, "V. Results")
-    h2(doc, "A. Scale and baseline feasibility")
+    h1(doc, "5. Results")
+    h2(doc, "5.1 Scale and baseline feasibility")
     para(doc,
          f"Index build "
          f"reaches {N['e4_build']} s at {N['e4_max']:,} pieces and query "
@@ -1695,22 +1701,22 @@ def build() -> None:
          "configuration activates only above Jaccard ~0.7, while a "
          "contained span of 40 items inside a ~700-item query reaches "
          "Jaccard ~0.1 at best, so the index answers every query with an "
-         "empty candidate set. Section V-G analyses this geometry "
+         "empty candidate set. Section 5.7 analyses this geometry "
          "directly on the recall-matrix protocol. "
          "Corpus-side FIM "
          "enumeration\u2014the two companion engines\u2014was measured "
          "infeasible at the support levels copying detection requires "
          "(over 11 million frequent pairs at N=300 under the standard "
          "cutoff), which is precisely why the architecture places FIM "
-         "semantics on the query side. Fig. 3 reports scaling on "
-         "subsampled corpora and Table II gives the corresponding "
+         "semantics on the query side. Figure 3 reports scaling on "
+         "subsampled corpora and Table 2 gives the corresponding "
          "numbers.")
     three_line_table(doc,
         ["Pieces", "Build (s)", "Mem (MB)", "p50 (ms)", "p95 (ms)",
          "Planted recall", "Jaccard p50 (ms)", "LSH p50 (ms)",
          "LSH recall"],
         e4_table_rows(), size=8, full=True,
-        title="TABLE II. Index scaling and baseline feasibility; "
+        title="Table 2. Index scaling and baseline feasibility; "
               "Jaccard scan infeasible beyond 10,000 pieces; MinHash-LSH "
               "(128 permutations, 16 bands x 8 rows, tau = 0.10) returns "
               "empty candidate sets at every size.",
@@ -1719,46 +1725,46 @@ def build() -> None:
              "uniform ladder and build times are not monotone in row "
              "order; scaling conclusions rely on within-generation "
              "interpolation rather than on adjacent-row differences.")
-    h2(doc, "B. Recall matrix and the evidence bound")
+    h2(doc, "5.2 Recall matrix and the evidence bound")
     para(doc,
-         f"Table III summarizes and Fig. 4 visualizes the 337-cell "
+         f"Table 3 summarizes and Figure 4 visualizes the 337-cell "
          f"recall matrix. Verbatim "
          f"cells hit 100% as constructed; overall recall is "
          f"{N['e1_ok']}/{N['e1_total']} = "
          f"{N['e1_ok'] / N['e1_total'] * 100:.1f}%, and every failure "
          "lies outside the declared tolerance (the shortest spans under "
          "the strongest re-instrumentation and transcription jitter). "
-         f"Fig. 5 verifies the bound: across all "
+         f"Figure 5 verifies the bound: across all "
          f"{N['e2_n']} cells the measured donor evidence never falls "
          f"below the theoretical lower bound ({N['e2_viol']} "
-         "violations; margins in Table IV), the empirical "
+         "violations; margins in Table 4), the empirical "
          "anchor of the recall "
          "contract.")
     three_line_table(doc,
         ["Transformation", "Strength", "2 s", "4 s", "8 s", "16 s", "All"],
         e1_table_rows(), size=8, full=True,
-        title="TABLE III. Recall (%) of the L1 tolerant screen on 337 "
+        title="Table 3. Recall (%) of the L1 tolerant screen on 337 "
               "planted-copy cells (five seeds per cell; k_pitch = 2, "
               "k_bin = 1). Bold marks cells below 100 %.")
     add_emf(doc, "fig2_scaling", 8.0)
-    caption(doc, "Fig. 3. Index build and query latency versus corpus "
+    caption(doc, "Figure 3. Index build and query latency versus corpus "
                  "size (log-log); planted recall 100% at all sizes; "
                  "Jaccard scan baseline shown where feasible; MinHash-LSH "
                  "is fast at every size yet retrieves nothing "
-                 "(Section V-G).")
+                 "(Section 5.7).")
     add_emf(doc, "fig_e1_heatmap", 8.0)
-    caption(doc, "Fig. 4. Recall heatmap of the 337-cell matrix; rows "
+    caption(doc, "Figure 4. Recall heatmap of the 337-cell matrix; rows "
                  "are transformation and strength, columns span length. "
                  "The three sub-100 % cells pair extreme noise with the "
                  "shortest spans.")
     add_emf(doc, "fig4_bounds", 8.0)
-    caption(doc, "Fig. 5. Measured donor evidence versus theoretical "
+    caption(doc, "Figure 5. Measured donor evidence versus theoretical "
                  "lower bound, 337 adversarial cells; zero violations.")
-    h2(doc, "C. Anytime behavior")
+    h2(doc, "5.3 Anytime behavior")
     para(doc,
-         "Fig. 6 shows the open-candidate bound as the rare-first "
+         "Figure 6 shows the open-candidate bound as the rare-first "
          "schedule consumes its budget on 16-second spans, and "
-         "Table V quantifies all three schedules. Early in the "
+         "Table 5 quantifies all three schedules. Early in the "
          "schedule the bound is vacuous by construction: after few "
          "positions every piece of the 1,000-piece corpus can still "
          "reach the threshold, and the certified open set is the "
@@ -1777,28 +1783,28 @@ def build() -> None:
         ["Transformation", "Cells", "Mean margin", "Min margin",
          "Violations"],
         e2_table_rows(), size=8,
-        title="TABLE IV. Donor evidence margin (donor score minus "
+        title="Table 4. Donor evidence margin (donor score minus "
               "theoretical lower bound) per transformation; a negative "
               "margin would be a bound violation.")
     add_emf(doc, "fig3_anytime", 8.0)
-    caption(doc, "Fig. 6. Open-candidate bound versus processed budget "
+    caption(doc, "Figure 6. Open-candidate bound versus processed budget "
                  "for three schedules; 16 s spans, 1,000-piece corpus.")
     three_line_table(doc,
         ["Budget", "Rare-first open", "Random open", "Hot-first open",
          "Donor recovery (%)"],
         e3_table_rows(), size=8,
-        title="TABLE V. Anytime schedules on 16 s spans over a "
+        title="Table 5. Anytime schedules on 16 s spans over a "
               "1,000-piece corpus: mean open-candidate bound (hits "
               "plus remaining bound) and donor recovery per budget "
               "fraction.")
-    h2(doc, "D. The key negative result: screening is not deciding")
+    h2(doc, "5.4 The key negative result: screening is not deciding")
     para(doc,
          "On the hard-negative pools, the tolerant screen alone "
          "produces a 93% fragment-level false-positive rate, and "
          "raising the threshold cannot repair it: recall falls below "
          "80% before the false-positive rate reaches 43%. Verbatim "
          "counts alone rank well (donor in top-20: 93.7%) but still "
-         "flag 22% of fragments. Fig. 7 and Table VI break the "
+         "flag 22% of fragments. Figure 7 and Table 6 break the "
          "phenomenon down by donor-margin distribution and fragment "
          "length. This is a property of item-level "
          "encodings\u2014pop repertoire shares large amounts of "
@@ -1810,15 +1816,15 @@ def build() -> None:
          "pp near 50%), so we treat single-percentage-point "
          "differences as ties and rely on margins larger than the "
          "half-width.")
-    h2(doc, "E. Confirmation precision and the cascade")
+    h2(doc, "5.5 Confirmation precision and the cascade")
     para(doc,
          f"Strict-tolerance chain confirmation reaches a 2.1% "
          f"fragment-level false-positive rate at 83.9% recall "
          f"(\u03c1=0.5), and 7.2% at 98.3% recall (\u03c1=0.4); "
-         f"Table VII and Fig. 8 map the full recall/FP trade-off "
+         f"Table 7 and Figure 8 map the full recall/FP trade-off "
          f"over three anchor-tolerance regimes and four contiguity "
          f"thresholds. "
-         f"Table VIII and Fig. 9 place the full cascade against "
+         f"Table 8 and Figure 9 place the full cascade against "
          f"its single-layer ablations. The cascade's remaining "
          f"bottleneck is candidate retention: verbatim top-C keeps "
          f"{N['e7_ret20'] * 100:.1f}% "
@@ -1826,7 +1832,7 @@ def build() -> None:
          "union of tolerant and verbatim top-C feeds\u2014adopted in "
          "the final system\u2014lifts retention above 99%.")
     full_width(doc, lambda: (add_emf(doc, "fig_e13_margins", 16.0),
-                             caption(doc, "Fig. 7. Donor score margin "
+                             caption(doc, "Figure 7. Donor score margin "
                                          "(donor minus best non-donor) "
                                          "on 238 hard-negative fragments; "
                                          "the annotated rate is the "
@@ -1836,7 +1842,7 @@ def build() -> None:
         ["Span (s)", "Fragments", "L1 tolerant FP (%)",
          "L2 verbatim FP (%)", "L2 donor in top-20 (%)"],
         e13_table_rows(), size=8,
-        title="TABLE VI. Single-layer screening on style-similar hard "
+        title="Table 6. Single-layer screening on style-similar hard "
               "negatives (80 donors, transcribed fragments), by "
               "fragment length.")
     para(doc,
@@ -1860,11 +1866,11 @@ def build() -> None:
         ["Anchor tolerance", "\u03c1 = 0.3", "\u03c1 = 0.4",
          "\u03c1 = 0.5", "\u03c1 = 0.6"],
         e14_table_rows(), size=8,
-        title="TABLE VII. Confirmation recall / fragment-level FP (%) "
+        title="Table 7. Confirmation recall / fragment-level FP (%) "
               "by anchor-tolerance regime and contiguity threshold \u03c1 "
               "(236 hard-negative fragments).")
     add_emf(doc, "fig_e14_rho", 8.0)
-    caption(doc, "Fig. 8. Confirmation operating curves: donor recall "
+    caption(doc, "Figure 8. Confirmation operating curves: donor recall "
                  "versus fragment-level FP over \u03c1, labeled by "
                  "threshold, for three anchor-tolerance regimes.")
     three_line_table(doc,
@@ -1881,9 +1887,9 @@ def build() -> None:
           f"{N['e7_c50_f4'] * 100:.1f}%",
           "high-recall operating point"]],
         size=8,
-        title="TABLE VIII. Layer comparison on style-similar hard "
+        title="Table 8. Layer comparison on style-similar hard "
               "negatives (233 transcribed fragments, 80 donors).")
-    h2(doc, "F. Component ablations")
+    h2(doc, "5.6 Component ablations")
     para(doc,
          "Ablations over the confirmation and screening components "
          "(threshold level, tolerance vector, grid granularity) are "
@@ -1896,17 +1902,17 @@ def build() -> None:
          "contained fewer than 8 notes), spanning the 4 s/16 s span "
          "lengths and four transformation families; the grid is fixed "
          "across all ablation settings, so every configuration is "
-         "compared on identical evidence. Fig. 10 plots the three "
-         "ablation families and Table IX tabulates them.")
+         "compared on identical evidence. Figure 10 plots the three "
+         "ablation families and Table 9 tabulates them.")
     full_width(doc, lambda: (add_emf(doc, "fig5_cascade", 12.8),
-                             caption(doc, "Fig. 9. Operating points and "
+                             caption(doc, "Figure 9. Operating points and "
                                          "donor retention on hard "
                                          "negatives. (a) Operating "
                                          "points of the three systems; "
                                          "(b) donor retention in the "
                                          "top-C candidate feed.")))
     full_width(doc, lambda: (add_emf(doc, "fig_e5_ablation", 18.2),
-                             caption(doc, "Fig. 10. Component ablations "
+                             caption(doc, "Figure 10. Component ablations "
                                          "over the confirmation and "
                                          "screening stages. (a) evidence "
                                          "span length; "
@@ -1919,10 +1925,10 @@ def build() -> None:
         ["Ablation", "Setting", "Recall", "False candidates",
          "Query p50 (ms)"],
         e5_table_rows(), size=8,
-        title="TABLE IX. Component ablations on the 29-cell planted "
+        title="Table 9. Component ablations on the 29-cell planted "
               "audit; false candidates measured on the hard-negative "
               "pool.")
-    h2(doc, "G. Set-similarity retrieval: the MinHash-LSH baseline")
+    h2(doc, "5.7 Set-similarity retrieval: the MinHash-LSH baseline")
     para(doc,
          f"Proposition 1 turns the expected failure of this baseline "
          f"into a prediction to test. A planted query of the recall "
@@ -1937,7 +1943,7 @@ def build() -> None:
          f"the donor at only "
          f"{N['e20_dj_p25']:.3f} / {N['e20_dj_p50']:.3f} / "
          f"{N['e20_dj_p75']:.3f} (quartiles over the 337 cells; "
-         f"Fig. 11(a)); just {N['e20_dj_ge10']} of 337 donors reach "
+         f"Figure 11(a)); just {N['e20_dj_ge10']} of 337 donors reach "
          f"Jaccard 0.10. A contained copy is structurally invisible "
          f"to relative overlap, however faithfully its items are "
          f"preserved.")
@@ -1946,7 +1952,7 @@ def build() -> None:
          f"band configuration then moves the operating point along "
          f"the recall-versus-candidate-volume trade-off the "
          f"proposition predicts, not past it "
-         f"(Table X): with the standard 16 x 8 bands at tau = 0.10 the "
+         f"(Table 10): with the standard 16 x 8 bands at tau = 0.10 the "
          f"donor survives screening in "
          f"{N['e20_m8_01_dic']:.1f}% of cells; re-tuning to 2 rows x "
          f"64 bands\u2014an S-curve threshold near 0.12, the textbook "
@@ -1977,7 +1983,7 @@ def build() -> None:
          "containment estimate is too noisy to threshold at the "
          "operating point our chain criterion certifies. A full "
          "containment-LSH baseline is therefore left as a baseline "
-         "extension; the point of Table X is that no re-tuning of "
+         "extension; the point of Table 10 is that no re-tuning of "
          "Jaccard-band geometry reaches the screen's recall, and "
          "containment estimators trade that impasse for variance "
          "rather than resolving it.")
@@ -1995,14 +2001,14 @@ def build() -> None:
           f"{N['e20_m1_005_dic']:.1f}", f"{N['e20_m1_005_hit']:.1f}",
           f"{N['e20_m1_005_cand']:.0f}", f"{N['e20_m1_005_ge']:.0f}"]],
         size=8,
-        title="TABLE X. MinHash-LSH on the 337-cell recall-matrix "
+        title="Table 10. MinHash-LSH on the 337-cell recall-matrix "
               "protocol (1,000-piece corpus, 128 permutations); "
               "containment-hitting configurations flood candidates, "
               "discriminating configurations starve the donor.")
     full_width(doc, lambda: (add_emf(doc, "fig_e20_lsh", 16.0),
                              caption(doc,
-                                 f"Fig. 11. The containment-versus-"
-                                 f"Jaccard geometry behind Table X. "
+                                 f"Figure 11. The containment-versus-"
+                                 f"Jaccard geometry behind Table 10. "
                                  f"(a) donor Jaccard distribution over "
                                  f"the 337 planted cells (quartiles "
                                  f"{N['e20_dj_p25']:.3f}/{N['e20_dj_p50']:.3f}/"
@@ -2013,15 +2019,15 @@ def build() -> None:
                                  "screen on the same cells.")))
 
     # --- VI. real world -------------------------------------------------------
-    h1(doc, "VI. Real-World Studies")
-    h2(doc, "A. Controlled memorization screening")
+    h1(doc, "6. Real-World Studies")
+    h2(doc, "6.1 Controlled memorization screening")
     para(doc,
          "We emulate generative-model memorization with an order-m "
          "pitch n-gram model mixed with a per-note copy operator at "
          "probability \u03bb, sweeping m\u2208{2,4,8} and "
          "\u03bb\u2208{0, 0.25, ..., 1}; 750 generated pieces are "
          "screened with the production cascade. Detection "
-         "(Fig. 12, Table XI) rises monotonically: 26-34% at "
+         "(Figure 12, Table 11) rises monotonically: 26-34% at "
          "\u03bb=0\u2014these "
          "residual hits are style-level shared structures, attributed "
          "to the source piece in only 2-4% of cases\u2014through 44-56% "
@@ -2037,33 +2043,33 @@ def build() -> None:
          "transformer and asks whether real overfitting reproduces "
          "this spectrum.")
     add_emf(doc, "fig6_memorization", 8.0)
-    caption(doc, "Fig. 12. Detection rate (bars) and source attribution "
+    caption(doc, "Figure 12. Detection rate (bars) and source attribution "
                  "(ticks) over the memorization spectrum, by n-gram "
                  "order.")
     three_line_table(doc,
         ["m", "\u03bb = 0", "\u03bb = 0.25", "\u03bb = 0.5",
          "\u03bb = 0.75", "\u03bb = 1"],
         e62_table_rows(), size=8,
-        title="TABLE XI. Memorization spectrum: detection % / correct "
+        title="Table 11. Memorization spectrum: detection % / correct "
               "source-attribution % per cell (50 generated pieces per "
               "cell; order-m pitch n-gram mixed with per-note copy at "
               "probability \u03bb).")
-    h2(doc, "B. Case studies")
+    h2(doc, "6.2 Case studies")
     para(doc,
          f"Screening all 3,000 corpus pieces against each other "
          f"(exact and interval-sketch dual index) surfaces "
          f"{N['e63_pairs']:,} candidate duplicate pairs\u2014Lakh is, "
          "in large part, many transcriptions of the same commercial "
-         "repertoire. Four publisher-style cases (Table XII) show the "
+         "repertoire. Four publisher-style cases (Table 12) show the "
          "evidence a human adjudicator receives: an identical "
          "transcription pair aligns note-for-note (3,200/3,200); a "
          "+3-semitone transposed cover is fully recovered with the "
          "transposition correctly estimated at \u22123; a piece with a "
          "30-second span of another work spliced into its middle is "
-         "localized to the exact segment (Fig. 13); and a "
+         "localized to the exact segment (Figure 13); and a "
          "style-similar negative is correctly rejected.")
     add_emf(doc, "fig7_case", 8.0)
-    caption(doc, "Fig. 13. Alignment map for the spliced-span case: "
+    caption(doc, "Figure 13. Alignment map for the spliced-span case: "
                  "query note index versus corpus piece note index; the "
                  "diagonal band is the copied 30 s segment.")
     three_line_table(doc,
@@ -2078,9 +2084,9 @@ def build() -> None:
          ["Style-similar negative", "31", "1",
           "rejected"]],
         size=8,
-        title="TABLE XII. Case-study evidence summary (E6.3).")
+        title="Table 12. Case-study evidence summary (E6.3).")
     full_width(doc, lambda: (add_emf(doc, "fig8_census", 13.2),
-                             caption(doc, "Fig. 14. Full-corpus census "
+                             caption(doc, "Figure 14. Full-corpus census "
                                          "(174,300 pieces, stride-8 "
                                          "survey extrapolated \u00d78).  "
                                          "(a) Candidate-pair population by "
@@ -2089,7 +2095,7 @@ def build() -> None:
                                          "precision of the stored "
                                          "audit-grade strata, Wilson 95% "
                                          "CI; n=40 per stratum.")))
-    h2(doc, "C. Full-corpus duplicate census")
+    h2(doc, "6.3 Full-corpus duplicate census")
     para(doc,
          f"Scaling the case-study protocol to the full corpus "
          f"(174,300 pieces) turns the candidate flood from anecdote "
@@ -2098,7 +2104,7 @@ def build() -> None:
          f"({N['e18_exact_queries']:,} non-trivial queries per "
          f"channel; all counts extrapolate {8}\u00d7), under the same "
          f"dual exact/interval-sketch configuration "
-         f"(min-evidence 40, k=0).  Fig. 14(a) shows the candidate "
+         f"(min-evidence 40, k=0).  Figure 14(a) shows the candidate "
          f"population by relative-score band.  At the absolute "
          f"\u226540-evidence floor the two channels report "
          f"{N['e18_exact_ge40'] / 1e9:.1f}B (exact) and "
@@ -2122,8 +2128,8 @@ def build() -> None:
          f"score \u22650.90 ({N['e19f_pools']['sketch_band3']:,})\u2014and "
          "adjudicated a stratified random sample (40 pairs per "
          "stratum) with the Layer-2 chain criterion, run in both "
-         "directions with transposition fallback (Table XIII, "
-         "Fig. 14(b)). ")
+         "directions with transposition fallback (Table 13, "
+         "Figure 14(b)). ")
     para(doc,
          "The exact channel is a high-precision "
          f"instrument at the top of its range: {N['e19f_exact_band3_p'] * 100:.0f}% "
@@ -2175,12 +2181,12 @@ def build() -> None:
           f"{N['e19f_sketch_band3_hi'] * 100:.1f}]",
           f"{N['e19f_est']['sketch_band3'] / 1e6:.2f}M"]],
         size=8,
-        title="TABLE XIII. Precision audit of the full-corpus screen: "
+        title="Table 13. Precision audit of the full-corpus screen: "
               "stratified sample of 40 pairs per stratum, adjudicated "
               "by the Layer-2 chain criterion (both directions, "
               "transposition-aware); confirmed-copy counts "
               "extrapolate the stride-8 survey.")
-    h2(doc, "D. Memorization audit with a trained generator")
+    h2(doc, "6.4 Memorization audit with a trained generator")
     para(doc,
          f"E6.2 emulates a generative model with an n-gram/copy "
          f"operator; we now replace the emulator with an actual "
@@ -2205,11 +2211,11 @@ def build() -> None:
          f"continuation averages {N['e21_cal_pos_mean'] * 100:.0f}% "
          f"(max {N['e21_cal_pos_max'] * 100:.0f}%) and 4-gram "
          f"overlap peaks at {N['e21_cal_ov4_max'] * 100:.0f}% "
-         f"(Fig. 15(b)).  Sampling at temperature 0.8 diverges "
+         f"(Figure 15(b)).  Sampling at temperature 0.8 diverges "
          f"from memorized content almost immediately.")
     para(doc,
          f"The production cascade agrees with this reading "
-         f"(Table XIV): 60 continuations\u201420 seeded from the "
+         f"(Table 14): 60 continuations\u201420 seeded from the "
          f"most-memorized pieces, 20 from never-trained controls, "
          f"20 from random trained pieces\u2014confirm at "
          f"{N['e21_memorized_det'] * 100:.0f}% / "
@@ -2217,7 +2223,7 @@ def build() -> None:
          f"{N['e21_random_trained_det'] * 100:.0f}% with source "
          f"attribution near chance in every group, the same "
          f"style-level confirmation band as the copy-free "
-         f"(lambda = 0) cells of Table XI. ")
+         f"(lambda = 0) cells of Table 11. ")
     para(doc,
          f"In other words, a "
          f"real overfit transformer at this scale behaves, from "
@@ -2235,7 +2241,7 @@ def build() -> None:
          f"substitutes.")
     full_width(doc, lambda: (add_emf(doc, "fig_e21_memorization", 18.2),
                              caption(doc,
-                                 "Fig. 15. Trained-generator "
+                                 "Figure 15. Trained-generator "
                                  "memorization audit.  (a) Training "
                                  "and held-out loss over "
                                  f"{N['e21_epochs']} epochs; the "
@@ -2251,7 +2257,7 @@ def build() -> None:
                                  "attribution for the three "
                                  "sampling groups against the "
                                  "\u03bb = 0 / \u03bb = 1 anchors "
-                                 "of Table XI.")))
+                                 "of Table 11.")))
     three_line_table(doc,
         ["Generator", "Group", "n", "Confirmed %",
          "Source-attributed %", "Source in top-C %"],
@@ -2274,7 +2280,7 @@ def build() -> None:
           f"{N['e21_random_trained_src'] * 100:.0f}",
           f"{N['e21_random_trained_ret'] * 100:.0f}"]],
         size=8,
-        title="TABLE XIV. Trained-generator audit against the E6.2 "
+        title="Table 14. Trained-generator audit against the E6.2 "
               "emulation anchors: the overfit transformer confirms in "
               "the lambda = 0 band and attributes no better than "
               "chance, while per-piece likelihood (AUC = "
@@ -2282,7 +2288,7 @@ def build() -> None:
               "sampling conceals.")
 
     # --- VII. discussion --------------------------------------------------------
-    h1(doc, "VII. Discussion")
+    h1(doc, "7. Discussion")
     para(doc,
          "Three boundaries are worth stating plainly. First, item-set "
          "containment is a recall instrument; any deployment that "
@@ -2316,7 +2322,7 @@ def build() -> None:
          "CPU-scale transformer whose memorization is "
          "non-extractive\u2014larger generators that regurgitate "
          "verbatim would move samples toward the lambda = 1 "
-         "corner of Table XIV rather than challenge the "
+         "corner of Table 14 rather than challenge the "
          "detection physics; and the in-the-wild census, while spanning "
          "the full 174,300-piece corpus, rests on a 1/8 systematic "
          "sample of queries and a 120-pair adjudication audit whose "
@@ -2355,7 +2361,7 @@ def build() -> None:
          "independently reproducible.")
 
     # --- VIII. conclusion ---------------------------------------------------------
-    h1(doc, "VIII. Conclusion")
+    h1(doc, "8. Conclusion")
     para(doc,
          "Copy detection for symbolic music decomposes into a "
          "provable-recall screening problem and a structural "
@@ -2384,7 +2390,7 @@ def build() -> None:
     p = doc.add_paragraph(style="Heading 1")
     p.paragraph_format.space_before = Pt(2)
     p.paragraph_format.space_after = Pt(1)
-    p.add_run("DATA AVAILABILITY")
+    p.add_run("Data Availability")
     para(doc,
          "The source code and all experiment scripts that regenerate "
          "every number, table, and figure in this paper are publicly "

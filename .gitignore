@@ -8,7 +8,7 @@ results/
 /src/engine_tensorfim/
 
 # 稿件（Manuscript.docx 由脚本从入库源生成，属构建产物，不入库）
-/Manuscript.docx
+/Manuscript*.docx
 
 # Python
 __pycache__/
@@ -66,5 +66,5 @@ models/
 /IEEE-Transactions-Word-templates-and-instructions.zip
 Cover_Letter*
 Submission_Tracking*
-/Manuscript.docx
+/Manuscript*.docx
 /Title_Page.docx

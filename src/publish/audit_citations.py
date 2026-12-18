@@ -10,9 +10,9 @@ pages = [p.get_text() for p in doc]
 # --- collect caption locations ------------------------------------------------
 fig_caps, tab_caps = {}, {}
 for i, t in enumerate(pages):
-    for m in re.finditer(r"Fig\. (\d+)\.\s", t):
+    for m in re.finditer(r"Figure (\d+)\.\s", t):
         fig_caps.setdefault(int(m.group(1)), []).append(i + 1)
-    for m in re.finditer(r"TABLE ([IVX]+)\.\s*", t):
+    for m in re.finditer(r"Table (\d+)\.\s*", t):
         tab_caps.setdefault(m.group(1), []).append(i + 1)
 
 # --- first textual citation (exclude the caption line itself) -----------------
@@ -25,8 +25,8 @@ def citations(pattern):
                 first[key] = i + 1
     return first
 
-fig_cites = citations(r"Fig\. (\d+)[\s,.():]")
-tab_cites = citations(r"Table ([IVX]+)[\s,.():]")
+fig_cites = citations(r"Figure (\d+)[\s,.():]")
+tab_cites = citations(r"Table (\d+)[\s,.():]")
 
 def roman(n):
     vals = [("X", 10), ("IX", 9), ("V", 5), ("IV", 4), ("I", 1)]
@@ -53,26 +53,25 @@ for n in range(1, 16):
 
 print("== tables ==")
 for n in range(1, 15):
-    r = roman(n)
-    c = tab_cites.get(r)
-    a = tab_caps.get(r, [None])[0]
+    c = tab_cites.get(str(n))
+    a = tab_caps.get(str(n), [None])[0]
     flag = ""
     if c is None:
         flag = "NO CITATION"
     elif a is not None and a > c + 1:
         flag = f"VIOLATION cite p{c} appears p{a}"
-    print(f"Table {r}: cited p{c}  title p{a}  {flag}")
+    print(f"Table {n}: cited p{c}  title p{a}  {flag}")
     if flag:
-        problems.append(("tab", r, flag))
+        problems.append(("tab", n, flag))
 
 # --- physical order of tables -------------------------------------------------
 order = []
 for i, t in enumerate(pages):
-    for m in re.finditer(r"TABLE ([IVX]+)\.\s", t):
+    for m in re.finditer(r"Table (\d+)\.\s", t):
         order.append((i + 1, m.group(1)))
 print("== table physical order ==")
 print(order)
-expected = [roman(k) for k in range(1, 15)]
+expected = [str(k) for k in range(1, 15)]
 actual = [r for _, r in order]
 print("order ok:", actual == expected)
 
