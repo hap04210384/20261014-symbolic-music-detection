@@ -2465,6 +2465,20 @@ def build() -> None:
          "download from their original sources as documented in the "
          "repository; no non-public data is used.")
 
+    # --- generative AI use declaration (Taylor & Francis policy;
+    # present in both builds: it identifies no author).  Run-in label,
+    # no heading, to keep the last column inside 13 pages.
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.first_line_indent = Cm(0.36)
+    p.paragraph_format.space_before = Pt(6)
+    r = p.add_run("Declaration of Generative AI Use. ")
+    r.bold = True
+    rich_add(p,
+             "Kimi (Moonshot AI) was used to polish language and to "
+             "assist with software development; the authors reviewed "
+             "all output and take full responsibility.")
+
     # --- acknowledgements (identified version only; the anonymized
     # build strips anything that could identify the group) --------------
     if not ANONYMIZE:
@@ -2481,16 +2495,16 @@ def build() -> None:
         pf = p.paragraph_format
         pf.left_indent = Cm(0.75)
         pf.first_line_indent = Cm(-0.75)
-        # exact 9-pt leading: the 8-pt reference list is the last block of
-        # the paper, and this returns the ~10 pt the final empty section
-        # paragraph needs to stay off a blank trailing page
-        pf.line_spacing = Pt(9)
+        # tight 8.5-pt leading on the 8-pt reference list: buys back the
+        # room the AI-use declaration needs so the last column stays on
+        # page 13 and the final section paragraph stays off page 14
+        pf.line_spacing = Pt(8.5)
         # References style auto-numbers the list; do NOT add a literal "[n]" prefix
         p.add_run(ref)
 
     # full-width closing line after the reference list (kept minimal so
     # it does not spill onto a dangling last page)
-    full_width(doc, lambda: spacer(doc, sz=4, line=4))
+    full_width(doc, lambda: spacer(doc, sz=2, line=2))
 
     # --- core properties ------------------------------------------------------------
     cp = doc.core_properties
