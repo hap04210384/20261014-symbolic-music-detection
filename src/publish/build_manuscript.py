@@ -992,7 +992,6 @@ def add_affiliation_footnote(doc):
               for fn in root.findall(qn("w:footnote"))) + 1
     paras = [
         _fn_para([
-            (ACK + " ", False),
             ("(Corresponding author: Yalong Zhang, "
              "ylzhang@qzc.edu.cn.)", True),
         ]),
@@ -2466,7 +2465,13 @@ def build() -> None:
          "download from their original sources as documented in the "
          "repository; no non-public data is used.")
 
-    # --- references (funding note lives in the first-page footnote) ---------------
+    # --- acknowledgements (identified version only; the anonymized
+    # build strips anything that could identify the group) --------------
+    if not ANONYMIZE:
+        h1(doc, "Acknowledgements")
+        para(doc, ACK + ".")
+
+    # --- references ----------------------------------------------------
     p = doc.add_paragraph(style="Reference Head")
     p.paragraph_format.space_before = Pt(2)
     p.add_run("References")
