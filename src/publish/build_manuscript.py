@@ -1386,8 +1386,10 @@ def build() -> None:
          "al. [2]. Surveying the field, Casey et al. [3] and Typke et "
          "al. [5] separate audio-descriptor approaches from symbolic "
          "approaches; M\u00fcller [4], [12] systematize chroma and "
-         "alignment techniques. Our screen layer inherits the item-set "
-         "view of "
+         "alignment techniques, and learned cover-song identification "
+         "keeps raising audio-side accuracy [16] \u2014 yet none of "
+         "these systems certifies recall per query. Our screen layer "
+         "inherits the item-set view of "
          "FIM [9], [10] but replaces corpus-side enumeration with "
          "query-side containment verification, trading pattern "
          "completeness for a provable per-query recall contract.")
