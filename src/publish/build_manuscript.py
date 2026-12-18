@@ -1172,7 +1172,8 @@ def build() -> None:
          "level alignment evidence a human can check against the "
          "score.")
     para(doc,
-         f"Nor can the gap be closed by re-tuning the engines that power "
+         f"These contracts cannot be obtained by re-tuning the "
+         f"engines that power "
          f"large-scale deduplication. The obstacle is geometric: a copied "
          f"span of about 40 items embedded in a piece of about 700 items "
          f"scores below 0.10 in set-Jaccard under a perfect oracle "
