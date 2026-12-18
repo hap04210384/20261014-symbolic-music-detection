@@ -1190,7 +1190,7 @@ def build() -> None:
          "guarantee of the kind a publisher can contract against. "
          "Fig. 1 previews the whole system as an evidence funnel: "
          "candidate sets narrow through the L1 screen and the L2 "
-         "top-C gate while the recall floor (Thm 1) stays unbroken; "
+         "top-C gate while the recall floor (Theorem 1) stays unbroken; "
          "L3 inspects survivors under a structural lens, and confirmed "
          "matches ship as adjudicable reports.")
     full_width(doc, lambda: (add_emf(doc, "fig1_alt", 16.0),
@@ -1204,7 +1204,7 @@ def build() -> None:
                                          "the L1 tolerant screen "
                                          "enumerates 1.66 M candidates "
                                          "under an anytime budget with a "
-                                         "per-prefix recall floor (Thm 1). "
+                                         "per-prefix recall floor (Theorem 1). "
                                          "Right: L3 structural "
                                          "confirmation aligns ordered "
                                          "note chains\u2014invariant to "
@@ -1457,7 +1457,7 @@ def build() -> None:
                                          "screen queries that index under "
                                          "an anytime budget with a "
                                          "provable recall lower bound "
-                                         "(Thm 1, 337-cell audit). (c) L2 "
+                                         "(Theorem 1, 337-cell audit). (c) L2 "
                                          "re-ranks and L3 confirms on "
                                          "ordered note chains, gating on "
                                          "ρ = 0.62 ≥ 0.5. (d) Confirmed matches "
@@ -1591,7 +1591,7 @@ def build() -> None:
         " 4:     for P in I[N_k(item_order[u])] do",
         " 5:         score[P] <- score[P] + 1",
         " 6:     u <- u + 1",
-        " 7:     open <- {P : score[P] + (q-u) >= tau}   // Thm. 1",
+        " 7:     open <- {P : score[P] + (q-u) >= tau}   // Theorem 1",
         " 8: end while",
         " 9: C <- top-C union of tolerant and verbatim rankings of open",
         "10: for P in C do",
