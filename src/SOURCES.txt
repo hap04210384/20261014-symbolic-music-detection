@@ -1,7 +1,7 @@
 # 引擎本地副本来源登记（Provenance）
 
-B 论文复用 A 论文的两台引擎。以下为 src/ 下本地副本的来源与版本锁定。
-按可复现性规则：引擎源码不入 B 的 git 库（它们是 A 的在投资产），
+本复现包复用两篇在投论文的两台引擎。以下为 src/ 下本地副本的来源与版本锁定。
+按可复现性规则：引擎源码不入本 git 库（它们是在投论文的资产），
 本文件 + 上游 GitHub 仓库共同构成溯源链。
 
 ## AnyFIM（免阈值 anytime 调度 + 单边扩展）
@@ -25,7 +25,7 @@ B 论文复用 A 论文的两台引擎。以下为 src/ 下本地副本的来源
 | 引擎 | 论文 | 状态 |
 |---|---|---|
 | AnyFIM | *Anytime Frequent Itemset Mining: A Threshold-Free Progressive Item-Activation Framework with CPU–GPU Heterogeneous Collaboration* | 在投 |
-| TensorFIM | *TensorFIM: Exact Maximal Frequent Itemset Mining on Tensor Cores*（TKDE 在投） | 在投 |
-| 两引擎的音乐应用 | *Certified-Exact Anytime Mining of Maximal Frequent Patterns on Million-Transaction Symbolic Music…*（EAAI-26-31892） | 在投（A 论文） |
+| TensorFIM | *TensorFIM: Exact Maximal Frequent Itemset Mining on Tensor Cores* | 在投 |
+| 两引擎的音乐应用 | 本仓库对应的检测系统论文 | 在投；题目与目标期刊按匿名评审要求不在本仓库列出 |
 
-登记日期：2026-10-11。哈希一致性已核对：本地副本 commit == GitHub main HEAD（经 api 树比对）。
+登记日期：2026-10-11（2026-12-18 脱敏修订：移除 companion 论文的期刊与稿件号）。哈希一致性已核对：本地副本 commit == GitHub main HEAD（经 api 树比对）。

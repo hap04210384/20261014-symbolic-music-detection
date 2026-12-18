@@ -17,6 +17,8 @@
 | 图5 E7 | 单层筛查 FP 92.7%（@0.5\|q\|）；单层排序 τ=30：R 82.0/FP 1.3；级联 C=50：ρ=0.4 → R 95.7/FP 8.2，ρ=0.5 → R 80.7/FP 2.6；候选保留率 C=5/10/20/50 = 84.1/87.1/93.1/96.6% | `tools/e17_cascade.py` → `runs/e17/cascade.jsonl` | `eb084af` |
 | 图6 E6.2 | 记忆化光谱检出率：λ=0 → 26–34%（多为风格级共享、非源曲，源曲归属 2–4%）；λ=0.5 → 44–56%（源曲 18–38%）；λ=0.75 → 96–100%（源曲 90–96%）；λ=1 → 100%（源曲 96–100%）；延迟 240ms/首 | `tools/e62_memorization.py` → `runs/e62/memorization.jsonl` | `34fd9a6` |
 | Case E6.3 | 全库发现 1,658,993 候选重复对（精确+音程草图双索引）；判例：identical 3200/3200 对齐；+3st 转调全恢复且偏移估计正确（−3）；30s 拼接段定位（段长 1593）；风格相似负例正确拒绝（段长 1） | `tools/e63_cases.py` → `runs/e63/cases.jsonl` | `8e4b346` |
+| 图12/表XII 普查 | 全库 rel≥0.35 候选对 **5.63B**（步长 8 抽样 ×8 外推；exact 0.35B + sketch 5.28B；20,801×2 次查询）；单查询 p50：exact 27.1ms / sketch 56.0ms，p95 74/122ms | `tools/e18_allpairs.py --phase run --stride 8`（分块 `--start/--limit 1500`，增量续跑）→ `runs/e18/queries.jsonl` | `5b1f3de` |
+| 图12/表XII 精度审计 | 分层确认精度（各 n=40）：exact band2 **47.5%** [33.0–62.5]、exact band3 **90.0%** [77.0–96.0]、sketch band3 **40.0%** [26.3–55.4]；估计确认对：exact band2 **1.02M** / exact band3 **107k** / sketch band3 **1.68M** | `tools/e19f_pair_precision_full.py --per-stratum 40 --seed 7` → `runs/e19/e18_pairs/summary.json` | `5b1f3de` |
 
 ## 复现
 

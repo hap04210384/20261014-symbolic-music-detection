@@ -16,6 +16,11 @@ against a score. It combines:
 - **L2/L3, a strict structural confirmation layer** that aligns ordered note
   chains and cuts the fragment-level false-positive rate on style-similar
   hard negatives to 2.1% at 83.9% recall under transcription noise.
+- **A full-corpus census** that measures duplicate structure at scale:
+  a stride-8 survey of the 174,300-piece corpus counts 5.6B score-banded
+  candidate pairs (27–56 ms per piece), and a stratified precision audit
+  (120 pairs, three strata) estimates ≈107k verbatim-level, ≈1.0M
+  near-verbatim, and ≈1.7M sketch-level confirmed duplicate pairs.
 
 Measured on the full **174,300-piece** Lakh MIDI corpus: the index builds in
 24.75 s, answers queries at 41.9 ms (p50) with 100% planted recall, and scales
@@ -63,7 +68,7 @@ result file → git commit.
 |---|---|
 | `src/adapter/` | detection system: event encoder, tolerant screen, structural confirmation, cascade, baselines |
 | `src/publish/` | manuscript and figure build scripts |
-| `tools/` | experiment scripts (E1–E6) and the data pipeline |
+| `tools/` | experiment scripts (E1–E7, full-corpus census E18, precision audit E19f) and the data pipeline |
 | `scripts/run_all.sh` | one-click full reproduction (incremental stages) |
 | `runs/` | experiment outputs behind every paper number |
 | `results/figures/` | all figures as EMF/SVG, embedded in the manuscript |
@@ -75,9 +80,9 @@ result file → git commit.
 Python 3.12, no GPU required. `pip install -r requirements.txt`
 (conda equivalent: `environment.yml`). EMF figure embedding uses Inkscape on
 PATH; all SVG/PNG sources are provided, so the pipeline also runs without it.
-The two FIM engines reused from our companion paper (under review) are needed
-only for the G2 FIM-enumeration baseline; their version-locked sources are
-registered in `src/SOURCES.txt`.
+The two FIM engines reused from our companion papers (both under review) are
+needed only for the G2 FIM-enumeration baseline; their version-locked sources
+are registered in `src/SOURCES.txt`.
 
 ## License
 
